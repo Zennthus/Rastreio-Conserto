@@ -2,7 +2,7 @@
 
 A loja cadastra o conserto e manda um link; o cliente acompanha, vê o orçamento e autoriza assinando.
 
-- `index.html`: o site inteiro.
+- `public/index.html`: o site inteiro (só a pasta `public` vai para o ar).
 - `email-confirmacao.html`: modelo do e-mail de cadastro (colar no Supabase, em Templates > Confirm signup).
 
 Banco: projeto Supabase `rastreio-conserto` (ref `okezalbkitusnnwbuwpv`).
