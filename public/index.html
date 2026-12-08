@@ -27,6 +27,7 @@ button.ok{background:#0f766e;border-color:#0f766e}button.ok:hover{background:#11
 button:disabled{opacity:.6}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--sombra);overflow-wrap:anywhere}
 .tag{color:var(--link);font-weight:700}
+summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
 .erro{color:var(--perigo);font-weight:600}
 canvas{display:block;width:100%;height:160px;margin-top:6px;border:2px dashed #9aa3b2;border-radius:14px;background:#fff;touch-action:none}
 ol{list-style:none;padding:0}li{padding:10px;color:var(--suave)}li.feito{color:var(--ok)}li.agora{background:var(--primaria);color:#fff;font-weight:700;border-radius:10px}
@@ -119,6 +120,7 @@ async function telaConserto(c) {
   if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
   const msg = encodeURIComponent(`Olá, ${c.cliente_nome}! Acompanhe seu conserto: ${link}`);
   tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div>${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div></div>
+    <details class="card"><summary>Alterar WhatsApp do cliente</summary><form id="zap">${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"',c.cliente_whatsapp)}<button>Salvar WhatsApp</button></form></details>
     <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${fone}?text=${msg}">Enviar link no WhatsApp</a>
     <a class="btn sec" target="_blank" rel="noopener" href="${esc(link)}">Ver como o cliente</a>
     ${aut ? `<div class="card" style="margin-top:12px"><strong>${aut.aprovado ? 'Autorizado' : 'Recusado'} por ${esc(aut.nome)}</strong><div>${new Date(aut.criada_em).toLocaleString('pt-BR')} · ${dinheiro(aut.copia.valor)}</div>${aut.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(aut.assinatura)}">` : ''}</div>` : ''}
@@ -128,6 +130,7 @@ async function telaConserto(c) {
   const salvar = async d => telaConserto(checar(await db.from('consertos').update(d).eq('id', c.id).select().single()));
   aoEnviar('orc', async d => salvar({...d, valor: Number(d.valor)}));
   aoEnviar('sit', salvar);
+  aoEnviar('zap', salvar);
   $('voltar').onclick = () => telaLista();
 }
 
