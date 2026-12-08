@@ -14,7 +14,7 @@
 body{margin:0;background:var(--bg);color:var(--texto);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 .topo{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--borda);padding:12px 20px}
 .logo{font-weight:800;font-size:1.15rem}
-main{max-width:480px;margin:0 auto;padding:20px 16px 50px}
+main{max-width:480px;margin:0 auto;padding:20px 16px 24px}
 h1{font-size:24px;margin:0 0 16px}h2{font-size:1.05rem;margin:24px 0 14px}
 label{display:block;font-weight:600;font-size:15px;margin-bottom:12px}
 input,textarea,select{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--borda);border-radius:10px;font:inherit;background:var(--card);color:inherit}
@@ -33,16 +33,21 @@ canvas{display:block;width:100%;height:160px;margin-top:6px;border:2px dashed #9
 ol{list-style:none;padding:0}li{padding:10px;color:var(--suave)}li.feito{color:var(--ok)}li.agora{background:var(--primaria);color:#fff;font-weight:700;border-radius:10px}
 .check{display:flex;gap:10px;align-items:center;margin-top:12px}.check input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--primaria)}
 img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radius:10px}
+.copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.75}
 </style>
 </head>
 <body>
 <header class="topo"><div class="logo">🔧 Rastreio de Conserto</div></header>
 <main id="app">Carregando…</main>
+<p class="copy">© 2026 Nathan S Gusso · <span id="versao"></span></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Chave "publishable": pode ficar no site. Quem protege os dados é o RLS do banco.
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
+// A cada versão nova publicada, aumente este número.
+const VERSAO_SITE = 'v8';
+document.getElementById('versao').textContent = VERSAO_SITE;
 const token = new URLSearchParams(location.search).get('c');
 const NOMES = {recebido:'Recebido',analisado:'Analisado',aguardando:'Esperando aprovação',recusado:'Não aprovado',em_conserto:'Em conserto',pronto:'Pronto para buscar',entregue:'Entregue'};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
