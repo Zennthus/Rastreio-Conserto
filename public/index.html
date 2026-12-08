@@ -66,15 +66,35 @@ const checar = r => { if (r.error) throw r.error; return r.data; };
 /* ---------- Loja ---------- */
 function telaEntrar() {
   tela(`<h1>Entrar</h1><form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="novo">Cadastrar minha loja</button>`);
-  aoEnviar('f', async d => { checar(await db.auth.signInWithPassword({email:d.email, password:d.senha})); await telaLista(); });
+  aoEnviar('f', async d => {
+    const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
+    if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
+    checar(r); await telaLista();
+  });
   $('novo').onclick = telaCadastro;
 }
+function telaConfirmar(email) {
+  tela(`<h1>Confira seu e-mail</h1><p>Toque no link de confirmação enviado para <b>${esc(email)}</b> e depois entre com sua senha. Olhe também o spam.</p><button id="reenviar">Reenviar e-mail</button><p id="aviso" role="status"></p><button class="sec" id="voltar">Voltar para entrar</button>`);
+  const b = $('reenviar'), aviso = $('aviso');
+  b.onclick = async () => {
+    b.disabled = true; erro(''); aviso.textContent = 'Enviando…';
+    try {
+      checar(await db.auth.resend({type:'signup', email, options:{emailRedirectTo: location.origin + location.pathname}}));
+      aviso.textContent = 'E-mail reenviado. Para pedir outro, espere 1 minuto.';
+    } catch (e) {
+      aviso.textContent = '';
+      erro('Não deu para reenviar agora. Espere 1 minuto e tente de novo.');
+    }
+    setTimeout(() => b.disabled = false, 60000);
+  };
+  $('voltar').onclick = telaEntrar;
+}
 function telaCadastro() {
-  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
+  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (opcional)','endereco','maxlength="200" autocomplete="street-address"')}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
   aoEnviar('f', async d => {
-    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp}, emailRedirectTo: location.origin + location.pathname}}));
+    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco}, emailRedirectTo: location.origin + location.pathname}}));
     if (r.session) await telaLista();
-    else tela('<h1>Confira seu e-mail</h1><p>Toque no link de confirmação e depois entre com sua senha.</p>');
+    else telaConfirmar(d.email);
   });
   $('voltar').onclick = telaEntrar;
 }
