@@ -25,6 +25,8 @@ button.sec,.btn.sec{background:transparent;color:var(--texto);border-color:var(-
 button.sec:hover,.btn.sec:hover{background:var(--borda)}
 button.ok{background:#0f766e;border-color:#0f766e}button.ok:hover{background:#115e59}
 button:disabled{opacity:.6}
+.pre{white-space:pre-line}
+.aviso{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--borda);border-radius:14px;background:var(--card);color:var(--texto)}.aviso::backdrop{background:rgba(0,0,0,.6)}.aviso h2{margin-top:0}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--sombra);overflow-wrap:anywhere}
 .tag{color:var(--link);font-weight:700}
 summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
@@ -39,6 +41,13 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 </head>
 <body>
 <header class="topo"><div class="logo">🔧 Rastreio de Conserto</div></header>
+<dialog id="boasvindas" class="aviso" aria-labelledby="bv">
+  <h2 id="bv">👋 Isto é um protótipo</h2>
+  <p>Este site é um projeto em teste, criado por Nathan S Gusso.</p>
+  <p>Ele serve para a loja registrar um serviço e para o cliente acompanhar o andamento, ver o orçamento e autorizar pelo celular.</p>
+  <p>Pode ficar tranquilo com o link. Por ser um teste, algumas coisas ainda podem falhar.</p>
+  <button id="entendi" disabled></button>
+</dialog>
 <main id="app">Carregando…</main>
 <p class="copy">© 2026 Nathan S Gusso · <span id="versao"></span></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -47,10 +56,36 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v11';
+const VERSAO_SITE = 'v13';
 document.getElementById('versao').textContent = VERSAO_SITE;
+// Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
+(function () {
+  try { if (localStorage.getItem('viuAviso')) return; } catch (e) {}
+  const aviso = document.getElementById('boasvindas'), b = document.getElementById('entendi');
+  let s = 5;
+  b.textContent = `Aguarde ${s}s`;
+  aviso.addEventListener('cancel', e => e.preventDefault());
+  aviso.showModal();
+  const relogio = setInterval(() => {
+    if (--s > 0) return b.textContent = `Aguarde ${s}s`;
+    clearInterval(relogio); b.disabled = false; b.textContent = 'Entendi';
+  }, 1000);
+  b.onclick = () => { aviso.close(); try { localStorage.setItem('viuAviso', '1'); } catch (e) {} };
+})();
 const token = new URLSearchParams(location.search).get('c');
+// Ramo da loja: muda só os textos. O banco continua igual.
+let impressao3d = new URLSearchParams(location.search).get('t') === '3d';
+const t = (conserto, tres) => impressao3d ? tres : conserto;
+function usarRamo(eh3d) {
+  impressao3d = eh3d;
+  Object.assign(NOMES, {recebido:t('Recebido','Pedido recebido'), analisado:t('Analisado','Modelo analisado'), em_conserto:t('Em conserto','Imprimindo'), pronto:t('Pronto para buscar','Peça pronta')});
+  document.title = t('Rastreio de Conserto','Rastreio de Impressão 3D');
+  document.querySelector('.logo').textContent = t('🔧 ','🖨️ ') + document.title;
+}
+const lista3d = (rotulo, nome, opcoes) => `<label>${rotulo}<select name="${nome}">${opcoes.map(o => `<option>${o}</option>`).join('')}</select></label>`;
+const seletorRamo = () => `<label>O que sua loja faz?<select name="ramo" id="ramo"><option value="conserto">Consertos</option><option value="3d" ${t('','selected')}>Impressão 3D</option></select></label>`;
 const NOMES = {recebido:'Recebido',analisado:'Analisado',aguardando:'Esperando aprovação',recusado:'Não aprovado',em_conserto:'Em conserto',pronto:'Pronto para buscar',entregue:'Entregue'};
+usarRamo(impressao3d);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dinheiro = v => v == null ? 'A definir' : Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const $ = id => document.getElementById(id);
@@ -92,7 +127,7 @@ const checar = r => { if (r.error) throw r.error; return r.data; };
 /* ---------- Foto ou vídeo ---------- */
 function mostrarMidia(caminho) {
   const url = esc(db.storage.from('midias').getPublicUrl(caminho).data.publicUrl);
-  return caminho.endsWith('.jpg') ? `<img class="midia" alt="Foto do aparelho" src="${url}">` : `<video class="midia" controls playsinline preload="metadata" src="${url}"></video>`;
+  return caminho.endsWith('.jpg') ? `<img class="midia" alt="${t('Foto do aparelho','Foto da peça')}" src="${url}">` : `<video class="midia" controls playsinline preload="metadata" src="${url}"></video>`;
 }
 // Fotos são reduzidas antes de enviar, para ocupar menos espaço.
 async function prepararArquivo(f) {
@@ -136,9 +171,9 @@ function telaConfirmar(email) {
   $('voltar').onclick = telaEntrar;
 }
 function telaCadastro() {
-  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
+  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
   aoEnviar('f', async d => {
-    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco}, emailRedirectTo: location.origin + location.pathname}}));
+    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo}, emailRedirectTo: location.origin + location.pathname}}));
     if (r.session) await telaLista();
     else telaConfirmar(d.email);
   });
@@ -147,33 +182,42 @@ function telaCadastro() {
 async function telaLista(pronta) {
   const buscar = async () => checar(await db.from('consertos').select('*').order('criado_em',{ascending:false}));
   const lista = pronta ?? await buscar();
-  tela(`<h1>Consertos</h1><button id="novo">+ Novo conserto</button><br>` +
-    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : '<p>Nenhum conserto ainda.</p>') +
-    `<button class="sec" id="sair">Sair</button>`);
+  usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
+  tela(`<h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
+    seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
   $('novo').onclick = telaNovo;
+  $('ramo').onchange = async ev => {
+    try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
+  };
   observar(buscar, lista, telaLista);
   $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
 }
 function telaNovo() {
-  tela(`<h1>Novo conserto</h1><form id="f">${campo('Nome do cliente','cliente_nome','required maxlength="120"')}${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"')}${campo('Aparelho','aparelho','required maxlength="120"')}<label>Defeito<textarea name="defeito" rows="4" maxlength="2000"></textarea></label><button>Salvar</button></form><button class="sec" id="voltar">Voltar</button>`);
-  aoEnviar('f', async d => { const c = checar(await db.from('consertos').insert(d).select().single()); await telaConserto(c); });
+  tela(`<h1>Novo ${t('conserto','pedido')}</h1><form id="f">${campo('Nome do cliente','cliente_nome','required maxlength="120"')}${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"')}${campo(t('Aparelho','Peça'),'aparelho','required maxlength="120"')}${t('', lista3d('Material','material',['PLA','PETG','ABS','TPU (flexível)','Resina','A combinar']) + campo('Cor','cor','maxlength="60"') + campo('Quantidade','quantidade','type="number" min="1" step="1" required','1') + campo('Tamanho','tamanho','maxlength="80" placeholder="Ex.: 10 x 5 x 3 cm"') + lista3d('Acabamento','acabamento',['Sem acabamento','Lixado','Pintado']) + campo('Link do modelo (STL)','modelo','type="url" maxlength="300"'))}<label>${t('Defeito','Observações')}<textarea name="defeito" rows="4" maxlength="${t(2000,1400)}"></textarea></label><button>Salvar</button></form><button class="sec" id="voltar">Voltar</button>`);
+  aoEnviar('f', async d => {
+    if (impressao3d) {
+      const {material, cor, quantidade, tamanho, acabamento, modelo, defeito, ...resto} = d;
+      d = {...resto, defeito: Object.entries({Material:material, Cor:cor, Quantidade:quantidade, Tamanho:tamanho, Acabamento:acabamento, Modelo:modelo, 'Observações':defeito}).filter(([,v]) => v).map(([k,v]) => `${k}: ${v}`).join('\n')};
+    }
+    const c = checar(await db.from('consertos').insert(d).select().single()); await telaConserto(c); });
   $('voltar').onclick = () => telaLista();
 }
 async function telaConserto(c, pronta) {
   const buscarAut = async () => checar(await db.from('autorizacoes').select('*').eq('conserto_id', c.id).order('criada_em',{ascending:false}).limit(1))[0] ?? null;
   const aut = pronta !== undefined ? pronta : await buscarAut();
-  const link = location.origin + location.pathname + '?c=' + c.token;
+  const link = location.origin + location.pathname + '?c=' + c.token + t('','&t=3d');
   let fone = c.cliente_whatsapp.replace(/\D/g,'');
   if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
-  const msg = encodeURIComponent(`Olá, ${c.cliente_nome}! Acompanhe seu conserto: ${link}`);
-  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div>${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div>${c.situacao === 'entregue' ? `<div>${c.cliente_confirmou_em ? '✓ Cliente confirmou o recebimento em ' + new Date(c.cliente_confirmou_em).toLocaleString('pt-BR') : 'Aguardando o cliente confirmar o recebimento'}</div>` : ''}</div>
+  const msg = encodeURIComponent(`Olá, ${c.cliente_nome}! Acompanhe seu ${t('conserto','pedido')}: ${link}`);
+  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div class="pre">${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div>${c.situacao === 'entregue' ? `<div>${c.cliente_confirmou_em ? '✓ Cliente confirmou o recebimento em ' + new Date(c.cliente_confirmou_em).toLocaleString('pt-BR') : 'Aguardando o cliente confirmar o recebimento'}</div>` : ''}</div>
     ${['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>Foto ou vídeo para o cliente</strong>${c.midia ? mostrarMidia(c.midia) : ''}<form id="midia"><label><input type="file" name="arquivo" accept="image/*,video/mp4,video/quicktime,video/webm" required></label><button>${c.midia ? 'Trocar' : 'Enviar para o cliente'}</button></form>${c.midia ? '<button class="sec" id="tirar">Remover</button>' : ''}</div>` : ''}
     <details class="card"><summary>Alterar WhatsApp do cliente</summary><form id="zap">${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"',c.cliente_whatsapp)}<button>Salvar WhatsApp</button></form></details>
     <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${fone}?text=${msg}">Enviar link no WhatsApp</a>
     <a class="btn sec" target="_blank" rel="noopener" href="${esc(link)}">Ver como o cliente</a>
     ${aut ? `<div class="card" style="margin-top:12px"><strong>${aut.aprovado ? 'Autorizado' : 'Recusado'} por ${esc(aut.nome)}</strong><div>${new Date(aut.criada_em).toLocaleString('pt-BR')} · ${dinheiro(aut.copia.valor)}</div>${aut.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(aut.assinatura)}">` : ''}</div>` : ''}
-    <h2>Orçamento</h2><form id="orc"><label>O que será feito<textarea name="servico" rows="3" required maxlength="2000">${esc(c.servico)}</textarea></label>${campo('Valor (R$)','valor','type="number" step="0.01" min="0" required',c.valor)}${campo('Prazo','prazo','required maxlength="120"',c.prazo)}${campo('Garantia','garantia','required maxlength="120"',c.garantia)}<button>Enviar para aprovação</button></form>
+    <h2>Orçamento</h2><form id="orc"><label>O que será feito<textarea name="servico" rows="3" required maxlength="2000">${esc(c.servico || t('',c.defeito))}</textarea></label>${campo('Valor (R$)','valor','type="number" step="0.01" min="0" required',c.valor)}${campo('Prazo','prazo','required maxlength="120"',c.prazo)}${campo('Garantia','garantia','required maxlength="120"',c.garantia)}<button>Enviar para aprovação</button></form>
     <h2>Situação</h2><form id="sit"><label>Mudar para<select name="situacao">${['aguardando','recusado'].includes(c.situacao) ? `<option value="${c.situacao}" selected>${NOMES[c.situacao]}</option>` : ''}${['recebido','analisado','em_conserto','pronto','entregue'].map(s => `<option value="${s}" ${s===c.situacao?'selected':''}>${NOMES[s]}</option>`).join('')}</select></label><button>Salvar situação</button></form>
     <button class="sec" id="voltar">Voltar à lista</button>`);
   const salvar = async d => telaConserto(checar(await db.from('consertos').update(d).eq('id', c.id).select().single()));
@@ -206,11 +250,11 @@ async function telaCliente(pronto) {
   const passos = ['recebido','analisado','aguardando','em_conserto','pronto','entregue'];
   const i = {recusado:2, entregue:6}[c.situacao] ?? passos.indexOf(c.situacao);
   const a = c.autorizacao;
-  const resumo = o => `<div><b>O que será feito:</b> ${esc(o.servico)}</div><div><b>Valor:</b> ${dinheiro(o.valor)}</div><div><b>Prazo:</b> ${esc(o.prazo)}</div><div><b>Garantia:</b> ${esc(o.garantia)}</div>`;
+  const resumo = o => `<div><b>O que será feito:</b> <span class="pre">${esc(o.servico)}</span></div><div><b>Valor:</b> ${dinheiro(o.valor)}</div><div><b>Prazo:</b> ${esc(o.prazo)}</div><div><b>Garantia:</b> ${esc(o.garantia)}</div>`;
   tela(`<p>${esc(c.loja)}</p><h1>${esc(c.aparelho)} de ${esc(c.cliente)}</h1><div class="tag">${NOMES[c.situacao]}</div>
     <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>
     ${c.midia && ['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>A loja mandou para você</strong>${mostrarMidia(c.midia)}</div>` : ''}
-    ${['pronto','entregue'].includes(c.situacao) && !c.confirmado_em ? `<div class="card"><strong>Já está com o seu aparelho?</strong><button class="ok" id="recebi">Confirmar que recebi</button></div>` : ''}
+    ${['pronto','entregue'].includes(c.situacao) && !c.confirmado_em ? `<div class="card"><strong>Já está com ${t('o seu aparelho','a sua peça')}?</strong><button class="ok" id="recebi">Confirmar que recebi</button></div>` : ''}
     ${c.confirmado_em ? `<div class="card"><strong>✓ Você confirmou o recebimento</strong><div>${new Date(c.confirmado_em).toLocaleString('pt-BR')}</div></div>` : ''}
     ${c.situacao === 'aguardando' ? `<div class="card">${resumo(c)}</div>
       <form id="f">${campo('Seu nome completo','nome','required minlength="3" maxlength="120"')}
@@ -220,7 +264,7 @@ async function telaCliente(pronto) {
     ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}`);
   observar(buscar, c, telaCliente);
   if ($('recebi')) $('recebi').onclick = async ev => {
-    if (!confirm('Confirmar que você já recebeu o aparelho?')) return;
+    if (!confirm(`Confirmar que você já recebeu ${t('o aparelho','a peça')}?`)) return;
     const b = ev.target; b.disabled = true; erro('');
     try { checar(await db.rpc('confirmar_entrega', {p_token: token})); await telaCliente(); }
     catch (e) { erro(e.message); b.disabled = false; }
