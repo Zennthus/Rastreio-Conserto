@@ -90,7 +90,7 @@ function telaConfirmar(email) {
   $('voltar').onclick = telaEntrar;
 }
 function telaCadastro() {
-  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (opcional)','endereco','maxlength="200" autocomplete="street-address"')}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
+  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua, número e cidade)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
   aoEnviar('f', async d => {
     const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco}, emailRedirectTo: location.origin + location.pathname}}));
     if (r.session) await telaLista();
