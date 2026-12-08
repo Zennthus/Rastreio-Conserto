@@ -46,7 +46,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v9';
+const VERSAO_SITE = 'v10';
 document.getElementById('versao').textContent = VERSAO_SITE;
 const token = new URLSearchParams(location.search).get('c');
 const NOMES = {recebido:'Recebido',analisado:'Analisado',aguardando:'Esperando aprovação',recusado:'Não aprovado',em_conserto:'Em conserto',pronto:'Pronto para buscar',entregue:'Entregue'};
@@ -146,7 +146,7 @@ async function telaConserto(c, pronta) {
   let fone = c.cliente_whatsapp.replace(/\D/g,'');
   if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
   const msg = encodeURIComponent(`Olá, ${c.cliente_nome}! Acompanhe seu conserto: ${link}`);
-  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div>${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div></div>
+  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div>${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div>${c.situacao === 'entregue' ? `<div>${c.cliente_confirmou_em ? '✓ Cliente confirmou o recebimento em ' + new Date(c.cliente_confirmou_em).toLocaleString('pt-BR') : 'Aguardando o cliente confirmar o recebimento'}</div>` : ''}</div>
     <details class="card"><summary>Alterar WhatsApp do cliente</summary><form id="zap">${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"',c.cliente_whatsapp)}<button>Salvar WhatsApp</button></form></details>
     <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${fone}?text=${msg}">Enviar link no WhatsApp</a>
     <a class="btn sec" target="_blank" rel="noopener" href="${esc(link)}">Ver como o cliente</a>
@@ -168,12 +168,14 @@ async function telaCliente(pronto) {
   const buscar = async () => checar(await db.rpc('ver_conserto', {p_token: token}));
   const c = pronto ?? await buscar();
   if (!c) return tela('<h1>Link inválido</h1><p>Peça um novo link para a loja.</p>');
-  const passos = ['recebido','analisado','aguardando','em_conserto','pronto'];
-  const i = {recusado:2, entregue:5}[c.situacao] ?? passos.indexOf(c.situacao);
+  const passos = ['recebido','analisado','aguardando','em_conserto','pronto','entregue'];
+  const i = {recusado:2, entregue:6}[c.situacao] ?? passos.indexOf(c.situacao);
   const a = c.autorizacao;
   const resumo = o => `<div><b>O que será feito:</b> ${esc(o.servico)}</div><div><b>Valor:</b> ${dinheiro(o.valor)}</div><div><b>Prazo:</b> ${esc(o.prazo)}</div><div><b>Garantia:</b> ${esc(o.garantia)}</div>`;
   tela(`<p>${esc(c.loja)}</p><h1>${esc(c.aparelho)} de ${esc(c.cliente)}</h1><div class="tag">${NOMES[c.situacao]}</div>
     <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>
+    ${['pronto','entregue'].includes(c.situacao) && !c.confirmado_em ? `<div class="card"><strong>Já está com o seu aparelho?</strong><button class="ok" id="recebi">Confirmar que recebi</button></div>` : ''}
+    ${c.confirmado_em ? `<div class="card"><strong>✓ Você confirmou o recebimento</strong><div>${new Date(c.confirmado_em).toLocaleString('pt-BR')}</div></div>` : ''}
     ${c.situacao === 'aguardando' ? `<div class="card">${resumo(c)}</div>
       <form id="f">${campo('Seu nome completo','nome','required minlength="3" maxlength="120"')}
       <b>Assine com o dedo</b><canvas id="pad" width="600" height="220" aria-label="Área para assinatura"></canvas><button type="button" class="sec" id="limpar">Limpar assinatura</button>
@@ -181,6 +183,12 @@ async function telaCliente(pronto) {
       <button class="ok">Assinar e autorizar</button></form><button class="sec" id="nao">Não aprovar</button>` : ''}
     ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}`);
   observar(buscar, c, telaCliente);
+  if ($('recebi')) $('recebi').onclick = async ev => {
+    if (!confirm('Confirmar que você já recebeu o aparelho?')) return;
+    const b = ev.target; b.disabled = true; erro('');
+    try { checar(await db.rpc('confirmar_entrega', {p_token: token})); await telaCliente(); }
+    catch (e) { erro(e.message); b.disabled = false; }
+  };
   if (c.situacao !== 'aguardando') return;
 
   const pad = $('pad'), g = pad.getContext('2d');
