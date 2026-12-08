@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v15';
+const VERSAO_SITE = 'v16';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -214,15 +214,21 @@ async function telaConserto(c, pronta) {
   const recibo = c.comprovante ? (await db.storage.from('comprovantes').createSignedUrl(c.comprovante, 3600)).data?.signedUrl : null;
   tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div class="pre">${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div>${c.situacao === 'entregue' ? `<div>${c.cliente_confirmou_em ? '✓ Cliente confirmou o recebimento em ' + new Date(c.cliente_confirmou_em).toLocaleString('pt-BR') : 'Aguardando o cliente confirmar o recebimento'}</div>` : ''}</div>
     ${['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>Foto ou vídeo para o cliente</strong>${c.midia ? mostrarMidia(c.midia) : ''}<form id="midia"><label><input type="file" name="arquivo" accept="image/*,video/mp4,video/quicktime,video/webm" required></label><button>${c.midia ? 'Trocar' : 'Enviar para o cliente'}</button></form>${c.midia ? '<button class="sec" id="tirar">Remover</button>' : ''}</div>` : ''}
-    <div class="card"><strong>Pagamento</strong><div>${c.pago_em ? '✓ Pago, marcado em ' + new Date(c.pago_em).toLocaleString('pt-BR') : 'Ainda não marcado como pago'}</div>${recibo ? `<img class="midia" alt="Comprovante de pagamento" src="${esc(recibo)}">` : ''}<form id="pag"><label>Foto do comprovante (opcional, só a loja vê)<input type="file" name="arquivo" accept="image/*"></label><button>${c.pago_em ? 'Salvar comprovante' : 'Marcar como pago'}</button></form>${c.pago_em ? '<button class="sec" id="despagar">Desfazer pagamento</button>' : ''}</div>
+    <h2>Orçamento</h2><form id="orc"><label>O que será feito<textarea name="servico" rows="3" required maxlength="2000">${esc(c.servico || t('',c.defeito))}</textarea></label>${campo('Valor (R$)','valor','type="number" step="0.01" min="0" required',c.valor)}${campo('Prazo','prazo','required maxlength="120"',c.prazo)}${campo('Garantia','garantia','required maxlength="120"',c.garantia)}<button>Enviar para aprovação</button></form>
     <details class="card"><summary>Alterar WhatsApp do cliente</summary><form id="zap">${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"',c.cliente_whatsapp)}<button>Salvar WhatsApp</button></form></details>
     <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${fone}?text=${msg}">Enviar link no WhatsApp</a>
     <a class="btn sec" target="_blank" rel="noopener" href="${esc(link)}">Ver como o cliente</a>
     ${aut ? `<div class="card" style="margin-top:12px"><strong>${aut.aprovado ? 'Autorizado' : 'Recusado'} por ${esc(aut.nome)}</strong><div>${new Date(aut.criada_em).toLocaleString('pt-BR')} · ${dinheiro(aut.copia.valor)}</div>${aut.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(aut.assinatura)}">` : ''}</div>` : ''}
-    <h2>Orçamento</h2><form id="orc"><label>O que será feito<textarea name="servico" rows="3" required maxlength="2000">${esc(c.servico || t('',c.defeito))}</textarea></label>${campo('Valor (R$)','valor','type="number" step="0.01" min="0" required',c.valor)}${campo('Prazo','prazo','required maxlength="120"',c.prazo)}${campo('Garantia','garantia','required maxlength="120"',c.garantia)}<button>Enviar para aprovação</button></form>
+    <div class="card"><strong>Pagamento</strong><div>${c.pago_em ? '✓ Pago, marcado em ' + new Date(c.pago_em).toLocaleString('pt-BR') : 'Ainda não marcado como pago'}</div>${recibo ? `<img class="midia" alt="Comprovante de pagamento" src="${esc(recibo)}">` : ''}<form id="pag"><label>Foto do comprovante (opcional, só a loja vê)<input type="file" name="arquivo" accept="image/*"></label><button>${c.pago_em ? 'Salvar comprovante' : 'Marcar como pago'}</button></form>${c.pago_em ? '<button class="sec" id="despagar">Desfazer pagamento</button>' : ''}</div>
     <h2>Situação</h2><form id="sit"><label>Mudar para<select name="situacao">${['aguardando','recusado'].includes(c.situacao) ? `<option value="${c.situacao}" selected>${NOMES[c.situacao]}</option>` : ''}${['recebido','analisado','em_conserto','pronto','entregue'].map(s => `<option value="${s}" ${s===c.situacao?'selected':''}>${NOMES[s]}</option>`).join('')}</select></label><button>Salvar situação</button></form>
     <button class="sec" id="voltar">Voltar à lista</button>`);
-  const salvar = async d => telaConserto(checar(await db.from('consertos').update(d).eq('id', c.id).select().single()));
+  // Salvar redesenha a tela: guarda o que foi digitado e ainda não foi salvo.
+  const salvar = async d => {
+    const novo = checar(await db.from('consertos').update(d).eq('id', c.id).select().single());
+    const rascunho = [...app.querySelectorAll('#orc [name], #zap [name]')].filter(e => !(e.name in d) && e.value !== e.defaultValue).map(e => [e.form.id, e.name, e.value]);
+    await telaConserto(novo);
+    for (const [form, nome, valor] of rascunho) { $(form).elements[nome].value = valor; mexeu = true; }
+  };
   aoEnviar('orc', async d => salvar({...d, valor: Number(d.valor)}));
   aoEnviar('sit', salvar);
   aoEnviar('zap', salvar);
