@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v13';
+const VERSAO_SITE = 'v14';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -82,7 +82,7 @@ function usarRamo(eh3d) {
   document.title = t('Rastreio de Conserto','Rastreio de Impressão 3D');
   document.querySelector('.logo').textContent = t('🔧 ','🖨️ ') + document.title;
 }
-const lista3d = (rotulo, nome, opcoes) => `<label>${rotulo}<select name="${nome}">${opcoes.map(o => `<option>${o}</option>`).join('')}</select></label>`;
+const lista3d = (rotulo, nome, opcoes) => `<label>${rotulo}<select name="${nome}"><option value="">Não informar</option>${opcoes.map(o => `<option>${o}</option>`).join('')}</select></label>`;
 const seletorRamo = () => `<label>O que sua loja faz?<select name="ramo" id="ramo"><option value="conserto">Consertos</option><option value="3d" ${t('','selected')}>Impressão 3D</option></select></label>`;
 const NOMES = {recebido:'Recebido',analisado:'Analisado',aguardando:'Esperando aprovação',recusado:'Não aprovado',em_conserto:'Em conserto',pronto:'Pronto para buscar',entregue:'Entregue'};
 usarRamo(impressao3d);
@@ -195,7 +195,7 @@ async function telaLista(pronta) {
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
 }
 function telaNovo() {
-  tela(`<h1>Novo ${t('conserto','pedido')}</h1><form id="f">${campo('Nome do cliente','cliente_nome','required maxlength="120"')}${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"')}${campo(t('Aparelho','Peça'),'aparelho','required maxlength="120"')}${t('', lista3d('Material','material',['PLA','PETG','ABS','TPU (flexível)','Resina','A combinar']) + campo('Cor','cor','maxlength="60"') + campo('Quantidade','quantidade','type="number" min="1" step="1" required','1') + campo('Tamanho','tamanho','maxlength="80" placeholder="Ex.: 10 x 5 x 3 cm"') + lista3d('Acabamento','acabamento',['Sem acabamento','Lixado','Pintado']) + campo('Link do modelo (STL)','modelo','type="url" maxlength="300"'))}<label>${t('Defeito','Observações')}<textarea name="defeito" rows="4" maxlength="${t(2000,1400)}"></textarea></label><button>Salvar</button></form><button class="sec" id="voltar">Voltar</button>`);
+  tela(`<h1>Novo ${t('conserto','pedido')}</h1><form id="f">${campo('Nome do cliente','cliente_nome','required maxlength="120"')}${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"')}${campo(t('Aparelho','Peça'),'aparelho','required maxlength="120"')}${t('', lista3d('Material (opcional)','material',['PLA','PETG','ABS','TPU (flexível)','Resina','A combinar']) + campo('Cor (opcional)','cor','maxlength="60"') + campo('Quantidade (opcional)','quantidade','type="number" min="1" step="1"') + campo('Tamanho (opcional)','tamanho','maxlength="80" placeholder="Ex.: 10 x 5 x 3 cm"') + lista3d('Acabamento (opcional)','acabamento',['Sem acabamento','Lixado','Pintado']) + campo('Link do modelo STL (opcional)','modelo','inputmode="url" maxlength="300"'))}<label>${t('Defeito','Observações (opcional)')}<textarea name="defeito" rows="4" maxlength="${t(2000,1400)}"></textarea></label><button>Salvar</button></form><button class="sec" id="voltar">Voltar</button>`);
   aoEnviar('f', async d => {
     if (impressao3d) {
       const {material, cor, quantidade, tamanho, acabamento, modelo, defeito, ...resto} = d;

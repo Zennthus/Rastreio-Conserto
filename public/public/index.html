@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181b22" media="(prefers-color-scheme: dark)">
+<title>Rastreio de Conserto</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f7fb;--card:#fff;--texto:#111827;--suave:#6b7280;--borda:#e5e7eb;--primaria:#4f46e5;--primaria-h:#4338ca;--ok:#16a34a;--perigo:#dc2626;--sombra:0 1px 3px rgba(0,0,0,.08);--link:#4f46e5}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b22;--texto:#e5e7eb;--suave:#9aa3b2;--borda:#2a2f3a;--sombra:none;--link:#a5b4fc}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--texto);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.topo{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--borda);padding:12px 20px}
+.logo{font-weight:800;font-size:1.15rem}
+main{max-width:480px;margin:0 auto;padding:20px 16px 24px}
+h1{font-size:24px;margin:0 0 16px}h2{font-size:1.05rem;margin:24px 0 14px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:12px}
+input,textarea,select{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--borda);border-radius:10px;font:inherit;background:var(--card);color:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--primaria);outline-offset:-1px}
+button,.btn{display:block;width:100%;min-height:48px;margin-top:10px;padding:12px 16px;border:1px solid var(--primaria);border-radius:10px;background:var(--primaria);color:#fff;font:600 16px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+button:hover,.btn:hover{background:var(--primaria-h)}
+button.sec,.btn.sec{background:transparent;color:var(--texto);border-color:var(--borda)}
+button.sec:hover,.btn.sec:hover{background:var(--borda)}
+button.ok{background:#0f766e;border-color:#0f766e}button.ok:hover{background:#115e59}
+button:disabled{opacity:.6}
+.pre{white-space:pre-line}
+.aviso{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--borda);border-radius:14px;background:var(--card);color:var(--texto)}.aviso::backdrop{background:rgba(0,0,0,.6)}.aviso h2{margin-top:0}
+.card{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--sombra);overflow-wrap:anywhere}
+.tag{color:var(--link);font-weight:700}
+summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
+.erro{color:var(--perigo);font-weight:600}
+canvas{display:block;width:100%;height:160px;margin-top:6px;border:2px dashed #9aa3b2;border-radius:14px;background:#fff;touch-action:none}
+ol{list-style:none;padding:0}li{padding:10px;color:var(--suave)}li.feito{color:var(--ok)}li.agora{background:var(--primaria);color:#fff;font-weight:700;border-radius:10px}
+.check{display:flex;gap:10px;align-items:center;margin-top:12px}.check input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--primaria)}
+.midia{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:10px}
+img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radius:10px}
+.copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.75}
+</style>
+</head>
+<body>
+<header class="topo"><div class="logo">🔧 Rastreio de Conserto</div></header>
+<dialog id="boasvindas" class="aviso" aria-labelledby="bv">
+  <h2 id="bv">👋 Isto é um protótipo</h2>
+  <p>Este site é um projeto em teste, criado por Nathan S Gusso.</p>
+  <p>Ele serve para a loja registrar um serviço e para o cliente acompanhar o andamento, ver o orçamento e autorizar pelo celular.</p>
+  <p>Pode ficar tranquilo com o link. Por ser um teste, algumas coisas ainda podem falhar.</p>
+  <button id="entendi" disabled></button>
+</dialog>
+<main id="app">Carregando…</main>
+<p class="copy">© 2026 Nathan S Gusso · <span id="versao"></span></p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Chave "publishable": pode ficar no site. Quem protege os dados é o RLS do banco.
+const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
+const app = document.getElementById('app');
+// A cada versão nova publicada, aumente este número.
+const VERSAO_SITE = 'v14';
+document.getElementById('versao').textContent = VERSAO_SITE;
+// Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
+(function () {
+  try { if (localStorage.getItem('viuAviso')) return; } catch (e) {}
+  const aviso = document.getElementById('boasvindas'), b = document.getElementById('entendi');
+  let s = 5;
+  b.textContent = `Aguarde ${s}s`;
+  aviso.addEventListener('cancel', e => e.preventDefault());
+  aviso.showModal();
+  const relogio = setInterval(() => {
+    if (--s > 0) return b.textContent = `Aguarde ${s}s`;
+    clearInterval(relogio); b.disabled = false; b.textContent = 'Entendi';
+  }, 1000);
+  b.onclick = () => { aviso.close(); try { localStorage.setItem('viuAviso', '1'); } catch (e) {} };
+})();
+const token = new URLSearchParams(location.search).get('c');
+// Ramo da loja: muda só os textos. O banco continua igual.
+let impressao3d = new URLSearchParams(location.search).get('t') === '3d';
+const t = (conserto, tres) => impressao3d ? tres : conserto;
+function usarRamo(eh3d) {
+  impressao3d = eh3d;
+  Object.assign(NOMES, {recebido:t('Recebido','Pedido recebido'), analisado:t('Analisado','Modelo analisado'), em_conserto:t('Em conserto','Imprimindo'), pronto:t('Pronto para buscar','Peça pronta')});
+  document.title = t('Rastreio de Conserto','Rastreio de Impressão 3D');
+  document.querySelector('.logo').textContent = t('🔧 ','🖨️ ') + document.title;
+}
+const lista3d = (rotulo, nome, opcoes) => `<label>${rotulo}<select name="${nome}"><option value="">Não informar</option>${opcoes.map(o => `<option>${o}</option>`).join('')}</select></label>`;
+const seletorRamo = () => `<label>O que sua loja faz?<select name="ramo" id="ramo"><option value="conserto">Consertos</option><option value="3d" ${t('','selected')}>Impressão 3D</option></select></label>`;
+const NOMES = {recebido:'Recebido',analisado:'Analisado',aguardando:'Esperando aprovação',recusado:'Não aprovado',em_conserto:'Em conserto',pronto:'Pronto para buscar',entregue:'Entregue'};
+usarRamo(impressao3d);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dinheiro = v => v == null ? 'A definir' : Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const $ = id => document.getElementById(id);
+const dados = f => Object.fromEntries(new FormData(f));
+const campo = (rotulo, nome, extra = '', valor = '') => `<label>${rotulo}<input name="${nome}" value="${esc(valor)}" ${extra}></label>`;
+const erro = m => { const e = $('erro'); if (e) e.textContent = m; else alert(m); };
+
+/* ---------- Atualização automática ---------- */
+let vigia = null, mexeu = false;
+app.addEventListener('input', () => mexeu = true);
+// Confere o banco e só redesenha se algo mudou. "ocupado" diz se a pessoa está no meio de algo.
+function observar(buscar, atual, redesenhar, ocupado) {
+  const antes = JSON.stringify(atual);
+  const eu = async () => {
+    const novo = await buscar();
+    if (vigia !== eu || JSON.stringify(novo) === antes) return;
+    if (ocupado?.()) return erro('Houve uma atualização. Volte à lista e abra de novo para ver.');
+    const y = scrollY; await redesenhar(novo); scrollTo(0, y);
+  };
+  vigia = eu;
+}
+const editando = () => mexeu || !!app.querySelector('details[open]') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+async function conferir() { if (!document.hidden && vigia) await vigia().catch(() => {}); }
+(function repetir() { setTimeout(async () => { await conferir(); repetir(); }, 5000); })();
+document.addEventListener('visibilitychange', conferir);
+
+function tela(html) { vigia = null; mexeu = false; app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
+function aoEnviar(id, fn) {
+  $(id).onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.submitter; if (b) b.disabled = true;
+    erro('');
+    try { await fn(dados(ev.target)); } catch (e) { erro(e.message || 'Algo deu errado'); }
+    if (b) b.disabled = false;
+  };
+}
+const checar = r => { if (r.error) throw r.error; return r.data; };
+
+/* ---------- Foto ou vídeo ---------- */
+function mostrarMidia(caminho) {
+  const url = esc(db.storage.from('midias').getPublicUrl(caminho).data.publicUrl);
+  return caminho.endsWith('.jpg') ? `<img class="midia" alt="${t('Foto do aparelho','Foto da peça')}" src="${url}">` : `<video class="midia" controls playsinline preload="metadata" src="${url}"></video>`;
+}
+// Fotos são reduzidas antes de enviar, para ocupar menos espaço.
+async function prepararArquivo(f) {
+  if (f.type.startsWith('image/')) {
+    const img = await createImageBitmap(f).catch(() => { throw new Error('Não deu para abrir essa foto. Tente uma em JPG.'); });
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const tela = Object.assign(document.createElement('canvas'), {width: Math.round(img.width*k), height: Math.round(img.height*k)});
+    tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    return [await new Promise(r => tela.toBlob(r, 'image/jpeg', .8)), 'jpg', 'image/jpeg'];
+  }
+  const ext = {'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'}[f.type];
+  if (!ext) throw new Error('Escolha uma foto ou um vídeo (MP4, MOV ou WEBM).');
+  if (f.size > 20 * 1024 * 1024) throw new Error('O vídeo passa de 20 MB. Grave um mais curto.');
+  return [f, ext, f.type];
+}
+
+/* ---------- Loja ---------- */
+function telaEntrar() {
+  tela(`<h1>Entrar</h1><form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="novo">Cadastrar minha loja</button>`);
+  aoEnviar('f', async d => {
+    const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
+    if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
+    checar(r); await telaLista();
+  });
+  $('novo').onclick = telaCadastro;
+}
+function telaConfirmar(email) {
+  tela(`<h1>Confira seu e-mail</h1><p>Toque no link de confirmação enviado para <b>${esc(email)}</b> e depois entre com sua senha. Olhe também o spam.</p><button id="reenviar">Reenviar e-mail</button><p id="aviso" role="status"></p><button class="sec" id="voltar">Voltar para entrar</button>`);
+  const b = $('reenviar'), aviso = $('aviso');
+  b.onclick = async () => {
+    b.disabled = true; erro(''); aviso.textContent = 'Enviando…';
+    try {
+      checar(await db.auth.resend({type:'signup', email, options:{emailRedirectTo: location.origin + location.pathname}}));
+      aviso.textContent = 'E-mail reenviado. Para pedir outro, espere 1 minuto.';
+    } catch (e) {
+      aviso.textContent = '';
+      erro('Não deu para reenviar agora. Espere 1 minuto e tente de novo.');
+    }
+    setTimeout(() => b.disabled = false, 60000);
+  };
+  $('voltar').onclick = telaEntrar;
+}
+function telaCadastro() {
+  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
+  aoEnviar('f', async d => {
+    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo}, emailRedirectTo: location.origin + location.pathname}}));
+    if (r.session) await telaLista();
+    else telaConfirmar(d.email);
+  });
+  $('voltar').onclick = telaEntrar;
+}
+async function telaLista(pronta) {
+  const buscar = async () => checar(await db.from('consertos').select('*').order('criado_em',{ascending:false}));
+  const lista = pronta ?? await buscar();
+  usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
+  tela(`<h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
+    seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
+  $('novo').onclick = telaNovo;
+  $('ramo').onchange = async ev => {
+    try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
+  };
+  observar(buscar, lista, telaLista);
+  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
+  app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
+}
+function telaNovo() {
+  tela(`<h1>Novo ${t('conserto','pedido')}</h1><form id="f">${campo('Nome do cliente','cliente_nome','required maxlength="120"')}${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"')}${campo(t('Aparelho','Peça'),'aparelho','required maxlength="120"')}${t('', lista3d('Material (opcional)','material',['PLA','PETG','ABS','TPU (flexível)','Resina','A combinar']) + campo('Cor (opcional)','cor','maxlength="60"') + campo('Quantidade (opcional)','quantidade','type="number" min="1" step="1"') + campo('Tamanho (opcional)','tamanho','maxlength="80" placeholder="Ex.: 10 x 5 x 3 cm"') + lista3d('Acabamento (opcional)','acabamento',['Sem acabamento','Lixado','Pintado']) + campo('Link do modelo STL (opcional)','modelo','inputmode="url" maxlength="300"'))}<label>${t('Defeito','Observações (opcional)')}<textarea name="defeito" rows="4" maxlength="${t(2000,1400)}"></textarea></label><button>Salvar</button></form><button class="sec" id="voltar">Voltar</button>`);
+  aoEnviar('f', async d => {
+    if (impressao3d) {
+      const {material, cor, quantidade, tamanho, acabamento, modelo, defeito, ...resto} = d;
+      d = {...resto, defeito: Object.entries({Material:material, Cor:cor, Quantidade:quantidade, Tamanho:tamanho, Acabamento:acabamento, Modelo:modelo, 'Observações':defeito}).filter(([,v]) => v).map(([k,v]) => `${k}: ${v}`).join('\n')};
+    }
+    const c = checar(await db.from('consertos').insert(d).select().single()); await telaConserto(c); });
+  $('voltar').onclick = () => telaLista();
+}
+async function telaConserto(c, pronta) {
+  const buscarAut = async () => checar(await db.from('autorizacoes').select('*').eq('conserto_id', c.id).order('criada_em',{ascending:false}).limit(1))[0] ?? null;
+  const aut = pronta !== undefined ? pronta : await buscarAut();
+  const link = location.origin + location.pathname + '?c=' + c.token + t('','&t=3d');
+  let fone = c.cliente_whatsapp.replace(/\D/g,'');
+  if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
+  const msg = encodeURIComponent(`Olá, ${c.cliente_nome}! Acompanhe seu ${t('conserto','pedido')}: ${link}`);
+  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div class="pre">${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div>${c.situacao === 'entregue' ? `<div>${c.cliente_confirmou_em ? '✓ Cliente confirmou o recebimento em ' + new Date(c.cliente_confirmou_em).toLocaleString('pt-BR') : 'Aguardando o cliente confirmar o recebimento'}</div>` : ''}</div>
+    ${['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>Foto ou vídeo para o cliente</strong>${c.midia ? mostrarMidia(c.midia) : ''}<form id="midia"><label><input type="file" name="arquivo" accept="image/*,video/mp4,video/quicktime,video/webm" required></label><button>${c.midia ? 'Trocar' : 'Enviar para o cliente'}</button></form>${c.midia ? '<button class="sec" id="tirar">Remover</button>' : ''}</div>` : ''}
+    <details class="card"><summary>Alterar WhatsApp do cliente</summary><form id="zap">${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"',c.cliente_whatsapp)}<button>Salvar WhatsApp</button></form></details>
+    <a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${fone}?text=${msg}">Enviar link no WhatsApp</a>
+    <a class="btn sec" target="_blank" rel="noopener" href="${esc(link)}">Ver como o cliente</a>
+    ${aut ? `<div class="card" style="margin-top:12px"><strong>${aut.aprovado ? 'Autorizado' : 'Recusado'} por ${esc(aut.nome)}</strong><div>${new Date(aut.criada_em).toLocaleString('pt-BR')} · ${dinheiro(aut.copia.valor)}</div>${aut.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(aut.assinatura)}">` : ''}</div>` : ''}
+    <h2>Orçamento</h2><form id="orc"><label>O que será feito<textarea name="servico" rows="3" required maxlength="2000">${esc(c.servico || t('',c.defeito))}</textarea></label>${campo('Valor (R$)','valor','type="number" step="0.01" min="0" required',c.valor)}${campo('Prazo','prazo','required maxlength="120"',c.prazo)}${campo('Garantia','garantia','required maxlength="120"',c.garantia)}<button>Enviar para aprovação</button></form>
+    <h2>Situação</h2><form id="sit"><label>Mudar para<select name="situacao">${['aguardando','recusado'].includes(c.situacao) ? `<option value="${c.situacao}" selected>${NOMES[c.situacao]}</option>` : ''}${['recebido','analisado','em_conserto','pronto','entregue'].map(s => `<option value="${s}" ${s===c.situacao?'selected':''}>${NOMES[s]}</option>`).join('')}</select></label><button>Salvar situação</button></form>
+    <button class="sec" id="voltar">Voltar à lista</button>`);
+  const salvar = async d => telaConserto(checar(await db.from('consertos').update(d).eq('id', c.id).select().single()));
+  aoEnviar('orc', async d => salvar({...d, valor: Number(d.valor)}));
+  aoEnviar('sit', salvar);
+  aoEnviar('zap', salvar);
+  const arquivos = () => db.storage.from('midias');
+  if ($('midia')) aoEnviar('midia', async d => {
+    const [blob, ext, tipo] = await prepararArquivo(d.arquivo);
+    erro('Enviando…');
+    const caminho = `${c.loja_id}/${crypto.randomUUID()}.${ext}`;
+    checar(await arquivos().upload(caminho, blob, {contentType: tipo}));
+    try { await salvar({midia: caminho}); } catch (e) { await arquivos().remove([caminho]); throw e; }
+    if (c.midia) await arquivos().remove([c.midia]);
+  });
+  if ($('tirar')) $('tirar').onclick = async () => {
+    if (!confirm('Remover a foto ou o vídeo?')) return;
+    try { checar(await arquivos().remove([c.midia])); await salvar({midia: null}); } catch (e) { erro(e.message); }
+  };
+  const buscar = async () => [checar(await db.from('consertos').select('*').eq('id', c.id).single()), await buscarAut()];
+  observar(buscar, [c, aut], ([novo, novaAut]) => telaConserto(novo, novaAut), editando);
+  $('voltar').onclick = () => telaLista();
+}
+
+/* ---------- Cliente ---------- */
+async function telaCliente(pronto) {
+  const buscar = async () => checar(await db.rpc('ver_conserto', {p_token: token}));
+  const c = pronto ?? await buscar();
+  if (!c) return tela('<h1>Link inválido</h1><p>Peça um novo link para a loja.</p>');
+  const passos = ['recebido','analisado','aguardando','em_conserto','pronto','entregue'];
+  const i = {recusado:2, entregue:6}[c.situacao] ?? passos.indexOf(c.situacao);
+  const a = c.autorizacao;
+  const resumo = o => `<div><b>O que será feito:</b> <span class="pre">${esc(o.servico)}</span></div><div><b>Valor:</b> ${dinheiro(o.valor)}</div><div><b>Prazo:</b> ${esc(o.prazo)}</div><div><b>Garantia:</b> ${esc(o.garantia)}</div>`;
+  tela(`<p>${esc(c.loja)}</p><h1>${esc(c.aparelho)} de ${esc(c.cliente)}</h1><div class="tag">${NOMES[c.situacao]}</div>
+    <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>
+    ${c.midia && ['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>A loja mandou para você</strong>${mostrarMidia(c.midia)}</div>` : ''}
+    ${['pronto','entregue'].includes(c.situacao) && !c.confirmado_em ? `<div class="card"><strong>Já está com ${t('o seu aparelho','a sua peça')}?</strong><button class="ok" id="recebi">Confirmar que recebi</button></div>` : ''}
+    ${c.confirmado_em ? `<div class="card"><strong>✓ Você confirmou o recebimento</strong><div>${new Date(c.confirmado_em).toLocaleString('pt-BR')}</div></div>` : ''}
+    ${c.situacao === 'aguardando' ? `<div class="card">${resumo(c)}</div>
+      <form id="f">${campo('Seu nome completo','nome','required minlength="3" maxlength="120"')}
+      <b>Assine com o dedo</b><canvas id="pad" width="600" height="220" aria-label="Área para assinatura"></canvas><button type="button" class="sec" id="limpar">Limpar assinatura</button>
+      <label class="check"><input type="checkbox" required>Li e autorizo o serviço descrito acima.</label>
+      <button class="ok">Assinar e autorizar</button></form><button class="sec" id="nao">Não aprovar</button>` : ''}
+    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}`);
+  observar(buscar, c, telaCliente);
+  if ($('recebi')) $('recebi').onclick = async ev => {
+    if (!confirm(`Confirmar que você já recebeu ${t('o aparelho','a peça')}?`)) return;
+    const b = ev.target; b.disabled = true; erro('');
+    try { checar(await db.rpc('confirmar_entrega', {p_token: token})); await telaCliente(); }
+    catch (e) { erro(e.message); b.disabled = false; }
+  };
+  if (c.situacao !== 'aguardando') return;
+
+  const pad = $('pad'), g = pad.getContext('2d');
+  let desenhando = false, assinou = false;
+  g.lineWidth = 3; g.lineCap = 'round';
+  const ponto = e => { const r = pad.getBoundingClientRect(); return [(e.clientX-r.left)*pad.width/r.width, (e.clientY-r.top)*pad.height/r.height]; };
+  pad.onpointerdown = e => { desenhando = true; pad.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...ponto(e)); };
+  pad.onpointermove = e => { if (desenhando) { g.lineTo(...ponto(e)); g.stroke(); assinou = true; } };
+  pad.onpointerup = pad.onpointercancel = () => desenhando = false;
+  $('limpar').onclick = () => { g.clearRect(0,0,pad.width,pad.height); assinou = false; };
+
+  const responder = async (aprovado, nome) => {
+    checar(await db.rpc('responder_conserto', {p_token: token, p_versao: c.versao, p_aprovado: aprovado, p_nome: nome, p_assinatura: aprovado ? pad.toDataURL('image/png') : null}));
+    await telaCliente();
+  };
+  aoEnviar('f', async d => { if (!assinou) throw new Error('Falta a assinatura'); await responder(true, d.nome); });
+  $('nao').onclick = async () => {
+    const nome = dados($('f')).nome.trim();
+    if (nome.length < 3) return erro('Escreva seu nome completo antes');
+    if (confirm('Não aprovar o orçamento?')) await responder(false, nome).catch(e => erro(e.message));
+  };
+}
+
+(async () => {
+  try {
+    if (token) return await telaCliente();
+    const { data } = await db.auth.getSession();
+    data.session ? await telaLista() : telaEntrar();
+  } catch (e) { tela('<h1>Não deu para carregar</h1>'); erro(e.message); }
+})();
+</script>
+</body>
+</html>
