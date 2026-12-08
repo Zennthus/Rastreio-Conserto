@@ -46,7 +46,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v8';
+const VERSAO_SITE = 'v9';
 document.getElementById('versao').textContent = VERSAO_SITE;
 const token = new URLSearchParams(location.search).get('c');
 const NOMES = {recebido:'Recebido',analisado:'Analisado',aguardando:'Esperando aprovação',recusado:'Não aprovado',em_conserto:'Em conserto',pronto:'Pronto para buscar',entregue:'Entregue'};
@@ -57,7 +57,26 @@ const dados = f => Object.fromEntries(new FormData(f));
 const campo = (rotulo, nome, extra = '', valor = '') => `<label>${rotulo}<input name="${nome}" value="${esc(valor)}" ${extra}></label>`;
 const erro = m => { const e = $('erro'); if (e) e.textContent = m; else alert(m); };
 
-function tela(html) { app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
+/* ---------- Atualização automática ---------- */
+let vigia = null, mexeu = false;
+app.addEventListener('input', () => mexeu = true);
+// Confere o banco e só redesenha se algo mudou. "ocupado" diz se a pessoa está no meio de algo.
+function observar(buscar, atual, redesenhar, ocupado) {
+  const antes = JSON.stringify(atual);
+  const eu = async () => {
+    const novo = await buscar();
+    if (vigia !== eu || JSON.stringify(novo) === antes) return;
+    if (ocupado?.()) return erro('Houve uma atualização. Volte à lista e abra de novo para ver.');
+    const y = scrollY; await redesenhar(novo); scrollTo(0, y);
+  };
+  vigia = eu;
+}
+const editando = () => mexeu || !!app.querySelector('details[open]') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+async function conferir() { if (!document.hidden && vigia) await vigia().catch(() => {}); }
+(function repetir() { setTimeout(async () => { await conferir(); repetir(); }, 5000); })();
+document.addEventListener('visibilitychange', conferir);
+
+function tela(html) { vigia = null; mexeu = false; app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
 function aoEnviar(id, fn) {
   $(id).onsubmit = async ev => {
     ev.preventDefault();
@@ -104,12 +123,14 @@ function telaCadastro() {
   });
   $('voltar').onclick = telaEntrar;
 }
-async function telaLista() {
-  const lista = checar(await db.from('consertos').select('*').order('criado_em',{ascending:false}));
+async function telaLista(pronta) {
+  const buscar = async () => checar(await db.from('consertos').select('*').order('criado_em',{ascending:false}));
+  const lista = pronta ?? await buscar();
   tela(`<h1>Consertos</h1><button id="novo">+ Novo conserto</button><br>` +
     (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : '<p>Nenhum conserto ainda.</p>') +
     `<button class="sec" id="sair">Sair</button>`);
   $('novo').onclick = telaNovo;
+  observar(buscar, lista, telaLista);
   $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
 }
@@ -118,8 +139,9 @@ function telaNovo() {
   aoEnviar('f', async d => { const c = checar(await db.from('consertos').insert(d).select().single()); await telaConserto(c); });
   $('voltar').onclick = () => telaLista();
 }
-async function telaConserto(c) {
-  const aut = checar(await db.from('autorizacoes').select('*').eq('conserto_id', c.id).order('criada_em',{ascending:false}).limit(1))[0];
+async function telaConserto(c, pronta) {
+  const buscarAut = async () => checar(await db.from('autorizacoes').select('*').eq('conserto_id', c.id).order('criada_em',{ascending:false}).limit(1))[0] ?? null;
+  const aut = pronta !== undefined ? pronta : await buscarAut();
   const link = location.origin + location.pathname + '?c=' + c.token;
   let fone = c.cliente_whatsapp.replace(/\D/g,'');
   if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
@@ -136,12 +158,15 @@ async function telaConserto(c) {
   aoEnviar('orc', async d => salvar({...d, valor: Number(d.valor)}));
   aoEnviar('sit', salvar);
   aoEnviar('zap', salvar);
+  const buscar = async () => [checar(await db.from('consertos').select('*').eq('id', c.id).single()), await buscarAut()];
+  observar(buscar, [c, aut], ([novo, novaAut]) => telaConserto(novo, novaAut), editando);
   $('voltar').onclick = () => telaLista();
 }
 
 /* ---------- Cliente ---------- */
-async function telaCliente() {
-  const c = checar(await db.rpc('ver_conserto', {p_token: token}));
+async function telaCliente(pronto) {
+  const buscar = async () => checar(await db.rpc('ver_conserto', {p_token: token}));
+  const c = pronto ?? await buscar();
   if (!c) return tela('<h1>Link inválido</h1><p>Peça um novo link para a loja.</p>');
   const passos = ['recebido','analisado','aguardando','em_conserto','pronto'];
   const i = {recusado:2, entregue:5}[c.situacao] ?? passos.indexOf(c.situacao);
@@ -154,9 +179,8 @@ async function telaCliente() {
       <b>Assine com o dedo</b><canvas id="pad" width="600" height="220" aria-label="Área para assinatura"></canvas><button type="button" class="sec" id="limpar">Limpar assinatura</button>
       <label class="check"><input type="checkbox" required>Li e autorizo o serviço descrito acima.</label>
       <button class="ok">Assinar e autorizar</button></form><button class="sec" id="nao">Não aprovar</button>` : ''}
-    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}
-    <button class="sec" id="atualizar">Atualizar</button>`);
-  $('atualizar').onclick = () => telaCliente().catch(e => erro(e.message));
+    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}`);
+  observar(buscar, c, telaCliente);
   if (c.situacao !== 'aguardando') return;
 
   const pad = $('pad'), g = pad.getContext('2d');
