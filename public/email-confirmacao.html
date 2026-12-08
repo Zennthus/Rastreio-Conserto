@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirme seu e-mail</title></head>
+<body style="margin:0;padding:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#111827">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fb">
+<tr><td align="center" style="padding:32px 16px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden">
+    <tr><td style="background:#4f46e5;padding:24px 32px;color:#ffffff;font-size:20px;font-weight:bold">🔧 Rastreio de Conserto</td></tr>
+    <tr><td style="padding:32px">
+      <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3">Falta só um passo</h1>
+      <p style="margin:0 0 24px;font-size:16px;line-height:1.6">Confirme seu e-mail para começar a organizar os consertos da sua loja.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#4f46e5;border-radius:10px">
+        <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:16px 32px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">Confirmar meu e-mail</a>
+      </td></tr></table>
+      <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#6b7280">Se o botão não funcionar, copie este endereço no navegador:<br><a href="{{ .ConfirmationURL }}" style="color:#4f46e5;word-break:break-all">{{ .ConfirmationURL }}</a></p>
+    </td></tr>
+    <tr><td style="padding:20px 32px;border-top:1px solid #e5e7eb;font-size:13px;line-height:1.5;color:#6b7280">Se você não fez esse cadastro, pode ignorar este e-mail.</td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
