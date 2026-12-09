@@ -29,6 +29,8 @@ button:disabled{opacity:.6}
 .aviso{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--borda);border-radius:14px;background:var(--card);color:var(--texto)}.aviso::backdrop{background:rgba(0,0,0,.6)}.aviso h2{margin-top:0}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--sombra);overflow-wrap:anywhere}
 .tag{color:var(--link);font-weight:700}
+.abas{display:flex;gap:8px;margin-bottom:16px}.abas button{margin-top:0}
+.anuncio{margin:40px 0 24px;text-align:center}.anuncio small{display:block;color:var(--suave);font-size:12px;margin-bottom:4px}
 summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
 .erro{color:var(--perigo);font-weight:600}
 canvas{display:block;width:100%;height:160px;margin-top:6px;border:2px dashed #9aa3b2;border-radius:14px;background:#fff;touch-action:none}
@@ -56,7 +58,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v23';
+const VERSAO_SITE = 'v25';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -72,7 +74,7 @@ document.getElementById('versao').textContent = VERSAO_SITE;
   }, 1000);
   b.onclick = () => { aviso.close(); try { localStorage.setItem('viuAviso', '1'); } catch (e) {} };
 })();
-const token = new URLSearchParams(location.search).get('c');
+const token = new URLSearchParams(location.search).get('c') || (() => { try { return sessionStorage.getItem('tokenCliente'); } catch (e) { return null; } })();
 // Ramo da loja: muda só os textos. O banco continua igual.
 let impressao3d = new URLSearchParams(location.search).get('t') === '3d';
 const t = (conserto, tres) => impressao3d ? tres : conserto;
@@ -219,7 +221,7 @@ const painelPlano = () => planoMin() ? `<div class="card"><strong>${titPlano()}<
   ${filiais.length < loja.lojas_contratadas ? `<button class="ok" id="cadLoja">Cadastrar loja ${filiais.length + 1}</button>` : ''}</div>`;
 function ligarPlano() {
   const ir = f => async () => { try { erro('Aguarde…'); await f(); } catch (e) { erro(e.message); } };
-  const guardar = v => { try { localStorage.setItem('planoMin', v); } catch (e) {} telaLista(); };
+  const guardar = v => { try { localStorage.setItem('planoMin', v); } catch (e) {} telaConfig(); };
   if ($('plano-abrir')) $('plano-abrir').onclick = () => guardar('0');
   if ($('plano-fechar')) $('plano-fechar').onclick = () => guardar('1');
   if ($('assinar')) $('assinar').onclick = telaPlano;
@@ -232,6 +234,20 @@ function ligarPlano() {
   if ($('alterar')) $('alterar').onclick = ir(async () => { await chamar({acao: 'alterar', lojas: +$('qtd').value}); await telaLista(); });
   app.querySelectorAll('.trocar').forEach(b => b.onclick = () => { filialAtual = null; try { localStorage.removeItem('filial'); } catch (e) {} telaLista(); });
   if ($('cadLoja')) $('cadLoja').onclick = abrirCadastroLoja;
+}
+function mostrarAviso(texto) {
+  if (document.getElementById('dlgAviso')) return;
+  const d = document.createElement('dialog');
+  d.id = 'dlgAviso';
+  d.style.cssText = 'width:min(94vw,520px);padding:28px 24px;border:2px solid var(--primaria);border-radius:18px;background:var(--card);color:var(--texto)';
+  d.innerHTML = `<h1 style="margin-top:0">Um recado para você</h1><p class="pre" style="font-size:18px">${esc(texto)}</p><button id="entendiAviso">Entendi</button>`;
+  d.addEventListener('cancel', ev => ev.preventDefault());
+  document.body.appendChild(d);
+  d.querySelector('#entendiAviso').onclick = async () => {
+    d.remove();
+    try { checar(await db.from('lojas').update({aviso: null}).eq('id', loja.id)); loja.aviso = null; } catch (e) {}
+  };
+  d.showModal();
 }
 let adiado = false;
 function abrirCadastroLoja() {
@@ -252,6 +268,21 @@ function abrirCadastroLoja() {
   };
   d.showModal();
 }
+const abas = ativa => `<div class="abas"><button class="${ativa === 'pedidos' ? '' : 'sec'}" id="abaPedidos">${t('Consertos', 'Pedidos')}</button><button class="${ativa === 'config' ? '' : 'sec'}" id="abaConfig">Configurações</button></div>`;
+function ligarAbas() {
+  $('abaPedidos').onclick = () => telaLista();
+  $('abaConfig').onclick = () => telaConfig();
+}
+function telaConfig() {
+  tela(abas('config') + `<h1>Configurações</h1><div class="card"><strong>Sua loja</strong><div>${esc(filialAtual.nome)}</div><button class="sec" id="renomear">Mudar o nome da loja</button></div>` + painelPlano() + `<div class="card">${seletorRamo()}</div><button class="sec" id="sair">Sair da conta</button>`);
+  ligarAbas();
+  ligarPlano();
+  $('renomear').onclick = telaRenomear;
+  $('ramo').onchange = async ev => {
+    try { checar(await db.auth.updateUser({data: {ramo: ev.target.value}})); usarRamo(ev.target.value === '3d'); telaConfig(); } catch (e) { erro(e.message); }
+  };
+  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
+}
 async function telaLista(pronta) {
   if (!pronta) {
     await carregarLoja();
@@ -269,24 +300,21 @@ async function telaLista(pronta) {
   const lista = pronta ?? await buscar();
   usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
   const falta = loja.lojas_contratadas - filiais.length;
-  tela((falta > 0 ? `<div class="card" style="border:2px solid var(--primaria)"><strong style="font-size:20px">${falta === 1 ? 'Falta cadastrar 1 loja' : 'Faltam cadastrar ' + falta + ' lojas'}</strong><div>Você já contratou. Cadastre para usar.</div><button class="ok" id="cadTopo">Cadastrar loja ${filiais.length + 1}</button></div>` : '') + `<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<button class="sec" id="renomear">Mudar o nome da loja</button><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
-    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
-    painelPlano() + seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
+  tela((falta > 0 ? `<div class="card" style="border:2px solid var(--primaria)"><strong style="font-size:20px">${falta === 1 ? 'Falta cadastrar 1 loja' : 'Faltam cadastrar ' + falta + ' lojas'}</strong><div>Você já contratou. Cadastre para usar.</div><button class="ok" id="cadTopo">Cadastrar loja ${filiais.length + 1}</button></div>` : '') +
+    abas('pedidos') + `<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`));
+  ligarAbas();
   ligarPlano();
   $('novo').onclick = telaNovo;
-  $('renomear').onclick = telaRenomear;
   if ($('cadTopo')) $('cadTopo').onclick = abrirCadastroLoja;
   if (falta > 0 && !adiado) abrirCadastroLoja();
-  $('ramo').onchange = async ev => {
-    try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
-  };
+  if (loja.aviso) mostrarAviso(loja.aviso);
   observar(buscar, lista, telaLista);
-  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
 }
 function telaRenomear() {
   tela(`<h1>Nome da loja</h1><form id="f">${campo('Novo nome', 'nome', 'required maxlength="80"', filialAtual.nome)}<button>Salvar nome</button></form><button class="sec" id="voltar">Voltar</button>`);
-  $('voltar').onclick = () => telaLista();
+  $('voltar').onclick = () => telaConfig();
   aoEnviar('f', async d => {
     const nome = (d.nome || '').trim(); if (!nome) throw new Error('Digite um nome.');
     const {data, error} = await db.from('filiais').update({nome}).eq('id', filialAtual.id).select();
@@ -378,7 +406,7 @@ async function telaCliente(pronto) {
   const a = c.autorizacao;
   const resumo = o => `<div><b>O que será feito:</b> <span class="pre">${esc(o.servico)}</span></div><div><b>Valor:</b> ${dinheiro(o.valor)}</div><div><b>Prazo:</b> ${esc(o.prazo)}</div><div><b>Garantia:</b> ${esc(o.garantia)}</div>`;
   tela(`<p>${esc(c.loja)}</p><h1>${esc(c.aparelho)} de ${esc(c.cliente)}</h1><div class="tag">${NOMES[c.situacao]}</div>
-    <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>
+    <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>${anuncio(ADSENSE_SLOT_TOPO)}
     ${c.midia && ['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>A loja mandou para você</strong>${mostrarMidia(c.midia)}</div>` : ''}
     ${['pronto','entregue'].includes(c.situacao) && !c.confirmado_em ? `<div class="card"><strong>Já está com ${t('o seu aparelho','a sua peça')}?</strong><button class="ok" id="recebi">Confirmar que recebi</button></div>` : ''}
     ${c.confirmado_em ? `<div class="card"><strong>✓ Você confirmou o recebimento</strong><div>${new Date(c.confirmado_em).toLocaleString('pt-BR')}</div></div>` : ''}
@@ -387,7 +415,9 @@ async function telaCliente(pronto) {
       <b>Assine com o dedo</b><canvas id="pad" width="600" height="220" aria-label="Área para assinatura"></canvas><button type="button" class="sec" id="limpar">Limpar assinatura</button>
       <label class="check"><input type="checkbox" required>Li e autorizo o serviço descrito acima.</label>
       <button class="ok">Assinar e autorizar</button></form><button class="sec" id="nao">Não aprovar</button>` : ''}
-    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}`);
+    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}
+    ${anuncio(ADSENSE_SLOT_FIM)}`);
+  ligarAnuncios();
   observar(buscar, c, telaCliente);
   if ($('recebi')) $('recebi').onclick = async ev => {
     if (!confirm(`Confirmar que você já recebeu ${t('o aparelho','a peça')}?`)) return;
@@ -448,6 +478,28 @@ function telaDemoConserto(c) {
     `<button id="zap">Enviar link no WhatsApp</button><button class="sec" id="voltar">Voltar à lista</button>`);
   ['salvar', 'mudar', 'zap'].forEach(id => $(id).onclick = telaPedirCadastro);
   $('voltar').onclick = telaDemo;
+}
+
+// ---- Publicidade (Google AdSense), só na página que o cliente recebe pelo link ----
+// Preencha com os seus códigos do AdSense. Enquanto estiver vazio, nenhum anúncio aparece.
+const ADSENSE_CLIENT = '';      // exemplo: 'ca-pub-1234567890123456'
+const ADSENSE_SLOT_TOPO = '';   // exemplo: '1234567890' (anúncio abaixo das etapas)
+const ADSENSE_SLOT_FIM = '';    // exemplo: '0987654321' (anúncio no fim da página)
+let anunciosLigados = false;
+const anuncio = slot => ADSENSE_CLIENT && slot ? `<div class="anuncio"><small>Publicidade</small><ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins></div>` : '';
+function ligarAnuncios() {
+  if (!ADSENSE_CLIENT) return;
+  if (!anunciosLigados) {
+    anunciosLigados = true;
+    // O link do cliente é privado: tira o código da barra de endereço antes de o Google ler a página.
+    try { sessionStorage.setItem('tokenCliente', token); } catch (e) {}
+    history.replaceState(null, '', location.pathname + (impressao3d ? '?t=3d' : ''));
+    const sc = document.createElement('script');
+    sc.async = true; sc.crossOrigin = 'anonymous';
+    sc.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE_CLIENT;
+    document.head.appendChild(sc);
+  }
+  app.querySelectorAll('ins.adsbygoogle').forEach(() => { try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {} });
 }
 
 (async () => {
