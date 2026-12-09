@@ -38,7 +38,9 @@ ol{list-style:none;padding:0}li{padding:10px;color:var(--suave)}li.feito{color:v
 .check{display:flex;gap:10px;align-items:center;margin-top:12px}.check input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--primaria)}
 .midia{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:10px}
 img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radius:10px}
-.copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.75}
+.copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.85}.copy p{margin:4px 0}.copy a{color:inherit;text-decoration:underline}
+.entrada{text-align:center}.entrada h1{font-size:28px;margin-bottom:6px}.entrada p{margin:0 0 8px}.suave{color:var(--suave);font-size:14px}
+.modal{width:min(560px,calc(100% - 24px));max-height:88vh;overflow:auto}.modal h3{font-size:1rem;margin:18px 0 6px}.modal p,.modal li{color:inherit;padding:0}.modal ul{padding-left:20px}.modal li{list-style:disc;margin:4px 0}
 </style>
 </head>
 <body>
@@ -51,14 +53,14 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
   <button id="entendi" disabled></button>
 </dialog>
 <main id="app">Carregando…</main>
-<p class="copy">© 2026 Nathan S Gusso · <span id="versao"></span></p>
+<footer class="copy"><p>© 2026 Nathan S Gusso · <span id="versao"></span> · <a href="#" id="lnkNovidades">Novidades</a> · <a href="#" id="lnkTermos">Termos e Condições</a> · <a href="#" id="lnkSugestoes">Sugestões</a></p><p>Dono e criador do MeuPedidoPronto: <a href="https://zennthus.github.io/Portfolio/" target="_blank" rel="noopener">Nathan Souza Gusso</a></p></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Chave "publishable": pode ficar no site. Quem protege os dados é o RLS do banco.
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v26';
+const VERSAO_SITE = 'v27';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -147,14 +149,16 @@ async function prepararArquivo(f) {
 }
 
 /* ---------- Loja ---------- */
+const cabecalhoLogin = ativa => `<div class="entrada"><h1>🔧 MeuPedidoPronto</h1><p>Entre ou crie sua conta para continuar.</p><p class="suave">🔒 Os dados dos seus clientes não são públicos.</p></div><div class="abas"><button class="${ativa === 'entrar' ? '' : 'sec'}" id="tabEntrar">Entrar</button><button class="${ativa === 'criar' ? '' : 'sec'}" id="tabCriar">Criar conta</button></div>`;
+function ligarLogin() { $('tabEntrar').onclick = telaEntrar; $('tabCriar').onclick = telaCadastro; }
 function telaEntrar() {
-  tela(`<h1>Entrar</h1><form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="novo">Cadastrar minha loja</button><button class="sec" id="demo">Ver o aplicativo de exemplo</button>`);
+  tela(`${cabecalhoLogin('entrar')}<form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="demo">Ver o aplicativo de exemplo</button>`);
+  ligarLogin();
   aoEnviar('f', async d => {
     const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
     if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
     checar(r); await telaLista();
   });
-  $('novo').onclick = telaCadastro;
   $('demo').onclick = telaDemo;
 }
 function telaConfirmar(email) {
@@ -174,13 +178,14 @@ function telaConfirmar(email) {
   $('voltar').onclick = telaEntrar;
 }
 function telaCadastro() {
-  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
+  tela(`${cabecalhoLogin('criar')}<form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<label class="check"><input type="checkbox" name="termos" required><span>Li e aceito os <a href="#" id="verTermos">Termos e Condições</a></span></label><p class="suave">Você ganha 2 dias grátis, sem cartão.</p><button>Criar conta</button></form>`);
+  ligarLogin();
+  $('verTermos').onclick = ev => { ev.preventDefault(); abrirTermos(); };
   aoEnviar('f', async d => {
-    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo}, emailRedirectTo: location.origin + location.pathname}}));
+    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo, termos_em:new Date().toISOString()}, emailRedirectTo: location.origin + location.pathname}}));
     if (r.session) await telaLista();
     else telaConfirmar(d.email);
   });
-  $('voltar').onclick = telaEntrar;
 }
 // ---- Plano, lojas (filiais) e cobrança ----
 let loja = null, filiais = [], filialAtual = null, esperas = 0;
@@ -501,6 +506,55 @@ function ligarAnuncios() {
   }
   app.querySelectorAll('ins.adsbygoogle').forEach(() => { try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {} });
 }
+
+// ---- Termos, novidades e sugestões (rodapé) ----
+function modal(titulo, corpo) {
+  document.getElementById('dlgInfo')?.remove();
+  const d = document.createElement('dialog');
+  d.id = 'dlgInfo'; d.className = 'aviso modal';
+  d.innerHTML = `<h2>${titulo}</h2>${corpo}<button class="sec" id="fecharInfo">Fechar</button>`;
+  document.body.appendChild(d);
+  d.querySelector('#fecharInfo').onclick = () => d.remove();
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  return d;
+}
+function abrirTermos() {
+  modal('Termos e Condições', `<p class="suave">Atualizado em 09/12/2026. Disponível apenas em português.</p>
+<h3>1. Os dados não são públicos</h3><p>Os pedidos, os dados dos clientes (nome, WhatsApp, assinatura e comprovantes) e os arquivos enviados ficam ligados à conta da loja. Quem tem o link do pedido vê apenas aquele pedido. Não vendemos os dados e não os divulgamos publicamente.</p>
+<h3>2. Sobre o serviço</h3><p>O MeuPedidoPronto ajuda a loja a registrar consertos e pedidos de impressão 3D, enviar um link ao cliente e coletar a autorização do orçamento. O serviço é oferecido "no estado em que está", sem promessa de funcionamento ininterrupto ou livre de erros.</p>
+<h3>3. Plano e cobrança</h3><p>Toda conta nova tem 2 dias grátis, sem cartão. Depois do teste é preciso assinar o plano mensal, com cobrança automática pelo Stripe. A loja pode cancelar quando quiser pelo portal de assinatura. Sem assinatura ativa, a loja não consegue criar nem alterar pedidos, e os links dos clientes continuam funcionando.</p>
+<h3>4. Não é aconselhamento</h3><p>A assinatura do cliente no orçamento serve como registro de autorização, mas o app não garante validade jurídica em qualquer situação. A loja é responsável por conferir valores, prazos, garantias e dados dos seus clientes.</p>
+<h3>5. Sua conta</h3><p>Você é responsável por manter sua senha em segurança e por tudo o que acontece na sua conta. Informe dados verdadeiros.</p>
+<h3>6. Dados que coletamos</h3><p>Coletamos o e-mail e a senha da loja (guardada de forma protegida pelo serviço de login), o WhatsApp e o endereço da loja, os pedidos, fotos, vídeos e comprovantes enviados e a data em que você aceitou estes termos. A loja é quem decide quais dados dos clientes cadastrar e deve usá-los só para o serviço combinado. Os dados ficam em serviços de terceiros que hospedam o app (como Supabase, Cloudflare e Stripe). Você pode pedir acesso, correção ou exclusão dos seus dados pelo e-mail de contato abaixo.</p>
+<h3>7. Anúncios</h3><p>A página que o cliente recebe pelo link poderá exibir anúncios. Os anúncios não aparecem no painel da loja.</p>
+<h3>8. Limite de responsabilidade</h3><p>Na medida permitida pela lei, não nos responsabilizamos por perdas, prejuízos ou decisões tomadas com base nas informações do app, nem por indisponibilidade, falhas ou perda de dados. Guarde cópia dos seus documentos importantes.</p>
+<h3>9. Mudanças e contato</h3><p>Podemos atualizar estes termos e, se a mudança for relevante, avisaremos no app. Estes termos seguem as leis do Brasil. Dúvidas ou pedidos sobre seus dados: nathanssgusso@gmail.com.</p>`);
+}
+function abrirNovidades() {
+  modal('🆕 Novidades', `<ul>
+<li>Aba Configurações: a lista de pedidos ficou mais limpa.</li>
+<li>Botão para trocar de loja sem precisar sair da conta.</li>
+<li>Botão para mudar o nome da loja.</li>
+<li>Várias lojas na mesma conta, com cadastro em uma janela grande.</li>
+<li>Você pode ver o aplicativo de exemplo antes de criar a conta.</li>
+<li>Plano mensal com 2 dias grátis, sem cartão.</li>
+<li>Modo Impressão 3D, com material, cor, tamanho e acabamento.</li>
+<li>Comprovante de pagamento e foto ou vídeo para o cliente.</li></ul><p>Tem uma ideia? <a href="#" id="irSugestao">Envie uma sugestão</a>.</p>`).querySelector('#irSugestao').onclick = ev => { ev.preventDefault(); abrirSugestoes(); };
+}
+function abrirSugestoes() {
+  const d = modal('💡 Sugestão ou ideia', `<p>Conte o que você gostaria de ver no app ou algo que não funcionou. Sua mensagem chega direto para o criador do app, sem precisar informar e-mail.</p><p class="suave">Não envie senhas nem dados pessoais sensíveis.</p><form id="fSug"><label>Sua mensagem<textarea name="texto" rows="5" required minlength="3" maxlength="2000"></textarea></label><button>Enviar sugestão</button></form><p id="msgSug" role="status"></p>`);
+  d.querySelector('#fSug').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.submitter, m = d.querySelector('#msgSug'); b.disabled = true; m.textContent = '';
+    try { checar(await db.from('sugestoes').insert({texto: new FormData(ev.target).get('texto').trim()})); ev.target.reset(); m.textContent = 'Sugestão enviada. Obrigado!'; }
+    catch (e) { m.textContent = 'Não deu para enviar agora. Tente de novo em instantes.'; }
+    b.disabled = false;
+  };
+}
+$('lnkTermos').onclick = ev => { ev.preventDefault(); abrirTermos(); };
+$('lnkNovidades').onclick = ev => { ev.preventDefault(); abrirNovidades(); };
+$('lnkSugestoes').onclick = ev => { ev.preventDefault(); abrirSugestoes(); };
 
 (async () => {
   try {
