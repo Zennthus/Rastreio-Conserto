@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v17';
+const VERSAO_SITE = 'v18';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -185,7 +185,7 @@ const PRECO_BASE = 17.9, PRECO_FILIAL = 9.9;
 const preco = n => PRECO_BASE + PRECO_FILIAL * (n - 1);
 const reais = v => v.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
 const liberada = () => loja.acesso_livre || new Date(loja.acesso_ate) > new Date();
-const opcoesLojas = (n = 1) => Array.from({length: 20}, (_, i) => `<option value="${i + 1}" ${i + 1 === n ? 'selected' : ''}>${i + 1} ${i ? 'lojas' : 'loja'}: ${reais(preco(i + 1))}/mês</option>`).join('');
+const opcoesLojas = (n = 1, max = 20) => Array.from({length: max}, (_, i) => `<option value="${i + 1}" ${i + 1 === n ? 'selected' : ''}>${i + 1} ${i ? 'lojas' : 'loja'}: ${reais(preco(i + 1))}/mês</option>`).join('');
 async function chamar(corpo) {
   const {data, error} = await db.functions.invoke('assinar', {body: corpo});
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.erro || error.message);
@@ -200,7 +200,7 @@ async function carregarLoja() {
 }
 function telaPlano() {
   tela(`<h1>${loja.stripe_assinatura ? 'Assinatura vencida' : 'Seu teste grátis acabou'}</h1><p>Para continuar usando, assine o plano mensal: ${reais(PRECO_BASE)} com 1 loja, mais ${reais(PRECO_FILIAL)} por loja ou filial adicional. A cobrança é automática todo mês e você cancela quando quiser.</p>
-    <label>Quantas lojas você vai usar?<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label>
+    <label>Quantas lojas você vai usar?<select id="qtd">${opcoesLojas(loja.lojas_contratadas, 5)}</select></label>
     <button id="pagar">Ir para o pagamento</button><button class="sec" id="sair">Sair</button>`);
   $('pagar').onclick = async () => { try { erro('Abrindo o pagamento…'); location.href = (await chamar({acao: 'checkout', lojas: +$('qtd').value})).url; } catch (e) { erro(e.message); } };
   $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
@@ -211,13 +211,18 @@ function telaEscolherLoja() {
   $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
 }
 const painelPlano = () => `<div class="card"><strong>${loja.acesso_livre ? 'Acesso livre' : loja.stripe_assinatura ? 'Assinatura ativa' : 'Teste grátis'}</strong>${loja.acesso_livre ? '' : `<div>${loja.stripe_assinatura ? 'Acesso até' : 'Termina em'} ${new Date(loja.acesso_ate).toLocaleDateString('pt-BR')}</div>`}<div>Lojas: ${filiais.length} de ${loja.lojas_contratadas}</div>
-  ${loja.acesso_livre ? '' : loja.stripe_assinatura ? `<label>Número de lojas<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label><button class="sec" id="alterar">Atualizar lojas</button><button class="sec" id="portal">Cartão e cancelamento</button>` : '<button id="assinar">Assinar agora</button>'}
+  ${loja.acesso_livre ? '' : loja.stripe_assinatura ? `<button id="mais">+ Adicionar loja (${reais(PRECO_FILIAL)}/mês)</button>${loja.lojas_contratadas >= 3 ? `<label>Número de lojas<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label><button class="sec" id="alterar">Atualizar lojas</button>` : ''}<button class="sec" id="portal">Cartão e cancelamento</button>` : '<button id="assinar">Assinar agora</button>'}
   ${filiais.length > 1 ? '<button class="sec" id="trocar">Trocar de loja</button>' : ''}
   ${filiais.length < loja.lojas_contratadas ? `<form id="nf"><strong>Cadastrar loja ${filiais.length + 1}</strong>${campo('Nome da loja', 'nome', 'required maxlength="80"')}${campo('Endereço (rua e número)', 'endereco', 'required maxlength="200"')}<button>Cadastrar loja</button></form>` : ''}</div>`;
 function ligarPlano() {
   const ir = f => async () => { try { erro('Aguarde…'); await f(); } catch (e) { erro(e.message); } };
   if ($('assinar')) $('assinar').onclick = telaPlano;
   if ($('portal')) $('portal').onclick = ir(async () => { location.href = (await chamar({acao: 'portal'})).url; });
+  if ($('mais')) $('mais').onclick = async () => {
+    const n = loja.lojas_contratadas + 1;
+    if (!confirm(`Adicionar a loja ${n}? O plano passa a ${reais(preco(n))}/mês. O valor proporcional de hoje é cobrado no cartão.`)) return;
+    try { erro('Aguarde…'); await chamar({acao: 'alterar', lojas: n}); await telaLista(); } catch (e) { erro(e.message); }
+  };
   if ($('alterar')) $('alterar').onclick = ir(async () => { await chamar({acao: 'alterar', lojas: +$('qtd').value}); await telaLista(); });
   if ($('trocar')) $('trocar').onclick = () => { filialAtual = null; telaLista(); };
   if ($('nf')) aoEnviar('nf', async d => { checar(await db.from('filiais').insert(d)); await telaLista(); });
