@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v20';
+const VERSAO_SITE = 'v22';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -146,13 +146,14 @@ async function prepararArquivo(f) {
 
 /* ---------- Loja ---------- */
 function telaEntrar() {
-  tela(`<h1>Entrar</h1><form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="novo">Cadastrar minha loja</button>`);
+  tela(`<h1>Entrar</h1><form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="novo">Cadastrar minha loja</button><button class="sec" id="demo">Ver o aplicativo de exemplo</button>`);
   aoEnviar('f', async d => {
     const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
     if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
     checar(r); await telaLista();
   });
   $('novo').onclick = telaCadastro;
+  $('demo').onclick = telaDemo;
 }
 function telaConfirmar(email) {
   tela(`<h1>Confira seu e-mail</h1><p>Toque no link de confirmação enviado para <b>${esc(email)}</b> e depois entre com sua senha. Olhe também o spam.</p><button id="reenviar">Reenviar e-mail</button><p id="aviso" role="status"></p><button class="sec" id="voltar">Voltar para entrar</button>`);
@@ -229,7 +230,7 @@ function ligarPlano() {
     try { erro('Aguarde…'); await chamar({acao: 'alterar', lojas: n}); await telaLista(); } catch (e) { erro(e.message); }
   };
   if ($('alterar')) $('alterar').onclick = ir(async () => { await chamar({acao: 'alterar', lojas: +$('qtd').value}); await telaLista(); });
-  app.querySelectorAll('.trocar').forEach(b => b.onclick = () => { filialAtual = null; telaLista(); });
+  app.querySelectorAll('.trocar').forEach(b => b.onclick = () => { filialAtual = null; try { localStorage.removeItem('filial'); } catch (e) {} telaLista(); });
   if ($('nf')) aoEnviar('nf', async d => { checar(await db.from('filiais').insert(d)); await telaLista(); });
 }
 async function telaLista(pronta) {
@@ -395,11 +396,43 @@ async function telaCliente(pronto) {
   };
 }
 
+// ---- Modo demonstração: dados de exemplo, nada é salvo, nada usa o banco ----
+const DEMO = () => [
+  {cliente_nome: 'Maria Souza', aparelho: t('Celular Samsung A32', 'Suporte para celular'), defeito: t('Tela quebrada depois de uma queda.', 'Material: PLA\nCor: Preto'), situacao: 'recebido', valor: null, prazo: null, servico: null},
+  {cliente_nome: 'João Pereira', aparelho: t('Notebook Dell', 'Engrenagem de reposição'), defeito: t('Não liga.', 'Material: PETG\nQuantidade: 2'), situacao: 'aguardando', valor: 180, prazo: '3 dias', servico: t('Troca da fonte de energia.', 'Impressão de 2 peças em PETG.')},
+  {cliente_nome: 'Ana Lima', aparelho: t('Controle de videogame', 'Miniatura decorativa'), defeito: t('Botão travado.', 'Material: Resina\nAcabamento: Pintado'), situacao: 'pronto', valor: 60, prazo: '1 dia', servico: t('Limpeza e troca do botão.', 'Impressão e pintura.')}
+];
+function telaPedirCadastro() {
+  tela(`<h1>Crie sua conta para continuar</h1><p>Você ganha <b>2 dias grátis</b>, sem cartão. Depois do teste, é preciso assinar o plano: ${reais(PRECO_BASE)}/mês com 1 loja.</p><button id="criar">Criar conta e começar o teste</button><button class="sec" id="tenho">Já tenho conta</button><button class="sec" id="voltar">Voltar ao exemplo</button>`);
+  $('criar').onclick = telaCadastro;
+  $('tenho').onclick = telaEntrar;
+  $('voltar').onclick = telaDemo;
+}
+function telaDemo() {
+  const lista = DEMO();
+  tela(`<div class="card"><strong>Modo demonstração</strong><div>Estes são dados de exemplo e nada é salvo. Para usar de verdade, crie sua conta grátis.</div><button id="criar">Criar minha conta grátis</button><button class="sec" id="tenho">Já tenho conta</button></div>` +
+    `<p class="tag">Loja exemplo</p><h1>${t('Consertos', 'Pedidos')}</h1><button id="novo">+ Novo ${t('conserto', 'pedido')}</button><br>` +
+    lista.map((c, i) => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-i="${i}">Abrir</button></div>`).join('') +
+    `<div class="card"><strong>Teste grátis</strong><div>2 dias grátis ao criar a conta, sem cartão.</div><button class="sec" id="mais">+ Adicionar loja (${reais(PRECO_FILIAL)}/mês)</button><button class="sec" id="renomear">Mudar o nome da loja</button></div>`);
+  $('criar').onclick = telaCadastro;
+  $('tenho').onclick = telaEntrar;
+  ['novo', 'mais', 'renomear'].forEach(id => $(id).onclick = telaPedirCadastro);
+  app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => telaDemoConserto(lista[+b.dataset.i]));
+}
+function telaDemoConserto(c) {
+  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div class="pre">${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div></div>` +
+    `<div class="card"><strong>Orçamento</strong><div>${esc(c.servico || 'A definir')}</div><div>Valor: ${dinheiro(c.valor)} · Prazo: ${esc(c.prazo || 'A definir')}</div><button id="salvar">Salvar orçamento</button></div>` +
+    `<div class="card"><strong>Situação</strong><div>Agora: ${NOMES[c.situacao]}</div><button class="sec" id="mudar">Mudar situação</button></div>` +
+    `<button id="zap">Enviar link no WhatsApp</button><button class="sec" id="voltar">Voltar à lista</button>`);
+  ['salvar', 'mudar', 'zap'].forEach(id => $(id).onclick = telaPedirCadastro);
+  $('voltar').onclick = telaDemo;
+}
+
 (async () => {
   try {
     if (token) return await telaCliente();
     const { data } = await db.auth.getSession();
-    data.session ? await telaLista() : telaEntrar();
+    data.session ? await telaLista() : telaDemo();
   } catch (e) { tela('<h1>Não deu para carregar</h1>'); erro(e.message); }
 })();
 </script>
