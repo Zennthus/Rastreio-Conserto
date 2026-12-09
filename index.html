@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#181b22" media="(prefers-color-scheme: dark)">
-<title>Rastreio de Conserto</title>
+<title>MeuPedidoPronto</title>
 <style>
 :root{color-scheme:light dark;--bg:#f5f7fb;--card:#fff;--texto:#111827;--suave:#6b7280;--borda:#e5e7eb;--primaria:#4f46e5;--primaria-h:#4338ca;--ok:#16a34a;--perigo:#dc2626;--sombra:0 1px 3px rgba(0,0,0,.08);--link:#4f46e5}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b22;--texto:#e5e7eb;--suave:#9aa3b2;--borda:#2a2f3a;--sombra:none;--link:#a5b4fc}}
@@ -29,6 +29,8 @@ button:disabled{opacity:.6}
 .aviso{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--borda);border-radius:14px;background:var(--card);color:var(--texto)}.aviso::backdrop{background:rgba(0,0,0,.6)}.aviso h2{margin-top:0}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--sombra);overflow-wrap:anywhere}
 .tag{color:var(--link);font-weight:700}
+.abas{display:flex;gap:8px;margin-bottom:16px}.abas button{margin-top:0}
+.anuncio{margin:40px 0 24px;text-align:center}.anuncio small{display:block;color:var(--suave);font-size:12px;margin-bottom:4px}
 summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
 .erro{color:var(--perigo);font-weight:600}
 canvas{display:block;width:100%;height:160px;margin-top:6px;border:2px dashed #9aa3b2;border-radius:14px;background:#fff;touch-action:none}
@@ -36,11 +38,13 @@ ol{list-style:none;padding:0}li{padding:10px;color:var(--suave)}li.feito{color:v
 .check{display:flex;gap:10px;align-items:center;margin-top:12px}.check input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--primaria)}
 .midia{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:10px}
 img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radius:10px}
-.copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.75}
+.copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.85}.copy p{margin:4px 0}.copy a{color:inherit;text-decoration:underline}
+.entrada{text-align:center}.entrada h1{font-size:28px;margin-bottom:6px}.entrada p{margin:0 0 8px}.suave{color:var(--suave);font-size:14px}
+.modal{width:min(560px,calc(100% - 24px));max-height:88vh;overflow:auto}.modal h3{font-size:1rem;margin:18px 0 6px}.modal p,.modal li{color:inherit;padding:0}.modal ul{padding-left:20px}.modal li{list-style:disc;margin:4px 0}
 </style>
 </head>
 <body>
-<header class="topo"><div class="logo">🔧 Rastreio de Conserto</div></header>
+<header class="topo"><div class="logo">🔧 MeuPedidoPronto</div></header>
 <dialog id="boasvindas" class="aviso" aria-labelledby="bv">
   <h2 id="bv">👋 Isto é um protótipo</h2>
   <p>Este site é um projeto em teste, criado por Nathan S Gusso.</p>
@@ -49,14 +53,14 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
   <button id="entendi" disabled></button>
 </dialog>
 <main id="app">Carregando…</main>
-<p class="copy">© 2026 Nathan S Gusso · <span id="versao"></span></p>
+<footer class="copy"><p>© 2026 Nathan S Gusso · <span id="versao"></span> · <a href="#" id="lnkNovidades">Novidades</a> · <a href="#" id="lnkTermos">Termos e Condições</a> · <a href="#" id="lnkSugestoes">Sugestões</a></p><p>Dono e criador do MeuPedidoPronto: <a href="https://zennthus.github.io/Portfolio/" target="_blank" rel="noopener">Nathan Souza Gusso</a></p></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Chave "publishable": pode ficar no site. Quem protege os dados é o RLS do banco.
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v24';
+const VERSAO_SITE = 'v27';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -72,14 +76,14 @@ document.getElementById('versao').textContent = VERSAO_SITE;
   }, 1000);
   b.onclick = () => { aviso.close(); try { localStorage.setItem('viuAviso', '1'); } catch (e) {} };
 })();
-const token = new URLSearchParams(location.search).get('c');
+const token = new URLSearchParams(location.search).get('c') || (() => { try { return sessionStorage.getItem('tokenCliente'); } catch (e) { return null; } })();
 // Ramo da loja: muda só os textos. O banco continua igual.
 let impressao3d = new URLSearchParams(location.search).get('t') === '3d';
 const t = (conserto, tres) => impressao3d ? tres : conserto;
 function usarRamo(eh3d) {
   impressao3d = eh3d;
   Object.assign(NOMES, {recebido:t('Recebido','Pedido recebido'), analisado:t('Analisado','Modelo analisado'), em_conserto:t('Em conserto','Imprimindo'), pronto:t('Pronto para buscar','Peça pronta')});
-  document.title = t('Rastreio de Conserto','Rastreio de Impressão 3D');
+  document.title = 'MeuPedidoPronto';
   document.querySelector('.logo').textContent = t('🔧 ','🖨️ ') + document.title;
 }
 const lista3d = (rotulo, nome, opcoes) => `<label>${rotulo}<select name="${nome}"><option value="">Não informar</option>${opcoes.map(o => `<option>${o}</option>`).join('')}</select></label>`;
@@ -145,14 +149,16 @@ async function prepararArquivo(f) {
 }
 
 /* ---------- Loja ---------- */
+const cabecalhoLogin = ativa => `<div class="entrada"><h1>🔧 MeuPedidoPronto</h1><p>Entre ou crie sua conta para continuar.</p><p class="suave">🔒 Os dados dos seus clientes não são públicos.</p></div><div class="abas"><button class="${ativa === 'entrar' ? '' : 'sec'}" id="tabEntrar">Entrar</button><button class="${ativa === 'criar' ? '' : 'sec'}" id="tabCriar">Criar conta</button></div>`;
+function ligarLogin() { $('tabEntrar').onclick = telaEntrar; $('tabCriar').onclick = telaCadastro; }
 function telaEntrar() {
-  tela(`<h1>Entrar</h1><form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="novo">Cadastrar minha loja</button><button class="sec" id="demo">Ver o aplicativo de exemplo</button>`);
+  tela(`${cabecalhoLogin('entrar')}<form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="demo">Ver o aplicativo de exemplo</button>`);
+  ligarLogin();
   aoEnviar('f', async d => {
     const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
     if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
     checar(r); await telaLista();
   });
-  $('novo').onclick = telaCadastro;
   $('demo').onclick = telaDemo;
 }
 function telaConfirmar(email) {
@@ -172,13 +178,14 @@ function telaConfirmar(email) {
   $('voltar').onclick = telaEntrar;
 }
 function telaCadastro() {
-  tela(`<h1>Cadastrar minha loja</h1><form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<button>Cadastrar loja</button></form><button class="sec" id="voltar">Já tenho conta</button>`);
+  tela(`${cabecalhoLogin('criar')}<form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<label class="check"><input type="checkbox" name="termos" required><span>Li e aceito os <a href="#" id="verTermos">Termos e Condições</a></span></label><p class="suave">Você ganha 2 dias grátis, sem cartão.</p><button>Criar conta</button></form>`);
+  ligarLogin();
+  $('verTermos').onclick = ev => { ev.preventDefault(); abrirTermos(); };
   aoEnviar('f', async d => {
-    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo}, emailRedirectTo: location.origin + location.pathname}}));
+    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo, termos_em:new Date().toISOString()}, emailRedirectTo: location.origin + location.pathname}}));
     if (r.session) await telaLista();
     else telaConfirmar(d.email);
   });
-  $('voltar').onclick = telaEntrar;
 }
 // ---- Plano, lojas (filiais) e cobrança ----
 let loja = null, filiais = [], filialAtual = null, esperas = 0;
@@ -219,7 +226,7 @@ const painelPlano = () => planoMin() ? `<div class="card"><strong>${titPlano()}<
   ${filiais.length < loja.lojas_contratadas ? `<button class="ok" id="cadLoja">Cadastrar loja ${filiais.length + 1}</button>` : ''}</div>`;
 function ligarPlano() {
   const ir = f => async () => { try { erro('Aguarde…'); await f(); } catch (e) { erro(e.message); } };
-  const guardar = v => { try { localStorage.setItem('planoMin', v); } catch (e) {} telaLista(); };
+  const guardar = v => { try { localStorage.setItem('planoMin', v); } catch (e) {} telaConfig(); };
   if ($('plano-abrir')) $('plano-abrir').onclick = () => guardar('0');
   if ($('plano-fechar')) $('plano-fechar').onclick = () => guardar('1');
   if ($('assinar')) $('assinar').onclick = telaPlano;
@@ -266,6 +273,21 @@ function abrirCadastroLoja() {
   };
   d.showModal();
 }
+const abas = ativa => `<div class="abas"><button class="${ativa === 'pedidos' ? '' : 'sec'}" id="abaPedidos">${t('Consertos', 'Pedidos')}</button><button class="${ativa === 'config' ? '' : 'sec'}" id="abaConfig">Configurações</button></div>`;
+function ligarAbas() {
+  $('abaPedidos').onclick = () => telaLista();
+  $('abaConfig').onclick = () => telaConfig();
+}
+function telaConfig() {
+  tela(abas('config') + `<h1>Configurações</h1><div class="card"><strong>Sua loja</strong><div>${esc(filialAtual.nome)}</div><button class="sec" id="renomear">Mudar o nome da loja</button></div>` + painelPlano() + `<div class="card">${seletorRamo()}</div><button class="sec" id="sair">Sair da conta</button>`);
+  ligarAbas();
+  ligarPlano();
+  $('renomear').onclick = telaRenomear;
+  $('ramo').onchange = async ev => {
+    try { checar(await db.auth.updateUser({data: {ramo: ev.target.value}})); usarRamo(ev.target.value === '3d'); telaConfig(); } catch (e) { erro(e.message); }
+  };
+  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
+}
 async function telaLista(pronta) {
   if (!pronta) {
     await carregarLoja();
@@ -283,25 +305,21 @@ async function telaLista(pronta) {
   const lista = pronta ?? await buscar();
   usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
   const falta = loja.lojas_contratadas - filiais.length;
-  tela((falta > 0 ? `<div class="card" style="border:2px solid var(--primaria)"><strong style="font-size:20px">${falta === 1 ? 'Falta cadastrar 1 loja' : 'Faltam cadastrar ' + falta + ' lojas'}</strong><div>Você já contratou. Cadastre para usar.</div><button class="ok" id="cadTopo">Cadastrar loja ${filiais.length + 1}</button></div>` : '') + `<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<button class="sec" id="renomear">Mudar o nome da loja</button><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
-    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
-    painelPlano() + seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
+  tela((falta > 0 ? `<div class="card" style="border:2px solid var(--primaria)"><strong style="font-size:20px">${falta === 1 ? 'Falta cadastrar 1 loja' : 'Faltam cadastrar ' + falta + ' lojas'}</strong><div>Você já contratou. Cadastre para usar.</div><button class="ok" id="cadTopo">Cadastrar loja ${filiais.length + 1}</button></div>` : '') +
+    abas('pedidos') + `<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+    (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`));
+  ligarAbas();
   ligarPlano();
   $('novo').onclick = telaNovo;
-  $('renomear').onclick = telaRenomear;
   if ($('cadTopo')) $('cadTopo').onclick = abrirCadastroLoja;
   if (falta > 0 && !adiado) abrirCadastroLoja();
   if (loja.aviso) mostrarAviso(loja.aviso);
-  $('ramo').onchange = async ev => {
-    try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
-  };
   observar(buscar, lista, telaLista);
-  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
 }
 function telaRenomear() {
   tela(`<h1>Nome da loja</h1><form id="f">${campo('Novo nome', 'nome', 'required maxlength="80"', filialAtual.nome)}<button>Salvar nome</button></form><button class="sec" id="voltar">Voltar</button>`);
-  $('voltar').onclick = () => telaLista();
+  $('voltar').onclick = () => telaConfig();
   aoEnviar('f', async d => {
     const nome = (d.nome || '').trim(); if (!nome) throw new Error('Digite um nome.');
     const {data, error} = await db.from('filiais').update({nome}).eq('id', filialAtual.id).select();
@@ -393,7 +411,7 @@ async function telaCliente(pronto) {
   const a = c.autorizacao;
   const resumo = o => `<div><b>O que será feito:</b> <span class="pre">${esc(o.servico)}</span></div><div><b>Valor:</b> ${dinheiro(o.valor)}</div><div><b>Prazo:</b> ${esc(o.prazo)}</div><div><b>Garantia:</b> ${esc(o.garantia)}</div>`;
   tela(`<p>${esc(c.loja)}</p><h1>${esc(c.aparelho)} de ${esc(c.cliente)}</h1><div class="tag">${NOMES[c.situacao]}</div>
-    <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>
+    <ol>${passos.map((p,n) => `<li class="${n<i?'feito':n===i?'agora':''}">${n<i?'✓':n===i?'→':'○'} ${NOMES[p]}</li>`).join('')}</ol>${anuncio(ADSENSE_SLOT_TOPO)}
     ${c.midia && ['pronto','entregue'].includes(c.situacao) ? `<div class="card"><strong>A loja mandou para você</strong>${mostrarMidia(c.midia)}</div>` : ''}
     ${['pronto','entregue'].includes(c.situacao) && !c.confirmado_em ? `<div class="card"><strong>Já está com ${t('o seu aparelho','a sua peça')}?</strong><button class="ok" id="recebi">Confirmar que recebi</button></div>` : ''}
     ${c.confirmado_em ? `<div class="card"><strong>✓ Você confirmou o recebimento</strong><div>${new Date(c.confirmado_em).toLocaleString('pt-BR')}</div></div>` : ''}
@@ -402,7 +420,9 @@ async function telaCliente(pronto) {
       <b>Assine com o dedo</b><canvas id="pad" width="600" height="220" aria-label="Área para assinatura"></canvas><button type="button" class="sec" id="limpar">Limpar assinatura</button>
       <label class="check"><input type="checkbox" required>Li e autorizo o serviço descrito acima.</label>
       <button class="ok">Assinar e autorizar</button></form><button class="sec" id="nao">Não aprovar</button>` : ''}
-    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}`);
+    ${a ? `<div class="card"><strong>${a.aprovado ? 'Você autorizou' : 'Você não aprovou'}</strong><div>${esc(a.nome)} · ${new Date(a.em).toLocaleString('pt-BR')}</div>${resumo(a.copia)}${a.assinatura ? `<img class="ass" alt="Assinatura" src="${esc(a.assinatura)}">` : ''}</div>` : ''}
+    ${anuncio(ADSENSE_SLOT_FIM)}`);
+  ligarAnuncios();
   observar(buscar, c, telaCliente);
   if ($('recebi')) $('recebi').onclick = async ev => {
     if (!confirm(`Confirmar que você já recebeu ${t('o aparelho','a peça')}?`)) return;
@@ -464,6 +484,77 @@ function telaDemoConserto(c) {
   ['salvar', 'mudar', 'zap'].forEach(id => $(id).onclick = telaPedirCadastro);
   $('voltar').onclick = telaDemo;
 }
+
+// ---- Publicidade (Google AdSense), só na página que o cliente recebe pelo link ----
+// Preencha com os seus códigos do AdSense. Enquanto estiver vazio, nenhum anúncio aparece.
+const ADSENSE_CLIENT = '';      // exemplo: 'ca-pub-1234567890123456'
+const ADSENSE_SLOT_TOPO = '';   // exemplo: '1234567890' (anúncio abaixo das etapas)
+const ADSENSE_SLOT_FIM = '';    // exemplo: '0987654321' (anúncio no fim da página)
+let anunciosLigados = false;
+const anuncio = slot => ADSENSE_CLIENT && slot ? `<div class="anuncio"><small>Publicidade</small><ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins></div>` : '';
+function ligarAnuncios() {
+  if (!ADSENSE_CLIENT) return;
+  if (!anunciosLigados) {
+    anunciosLigados = true;
+    // O link do cliente é privado: tira o código da barra de endereço antes de o Google ler a página.
+    try { sessionStorage.setItem('tokenCliente', token); } catch (e) {}
+    history.replaceState(null, '', location.pathname + (impressao3d ? '?t=3d' : ''));
+    const sc = document.createElement('script');
+    sc.async = true; sc.crossOrigin = 'anonymous';
+    sc.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE_CLIENT;
+    document.head.appendChild(sc);
+  }
+  app.querySelectorAll('ins.adsbygoogle').forEach(() => { try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {} });
+}
+
+// ---- Termos, novidades e sugestões (rodapé) ----
+function modal(titulo, corpo) {
+  document.getElementById('dlgInfo')?.remove();
+  const d = document.createElement('dialog');
+  d.id = 'dlgInfo'; d.className = 'aviso modal';
+  d.innerHTML = `<h2>${titulo}</h2>${corpo}<button class="sec" id="fecharInfo">Fechar</button>`;
+  document.body.appendChild(d);
+  d.querySelector('#fecharInfo').onclick = () => d.remove();
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  return d;
+}
+function abrirTermos() {
+  modal('Termos e Condições', `<p class="suave">Atualizado em 09/12/2026. Disponível apenas em português.</p>
+<h3>1. Os dados não são públicos</h3><p>Os pedidos, os dados dos clientes (nome, WhatsApp, assinatura e comprovantes) e os arquivos enviados ficam ligados à conta da loja. Quem tem o link do pedido vê apenas aquele pedido. Não vendemos os dados e não os divulgamos publicamente.</p>
+<h3>2. Sobre o serviço</h3><p>O MeuPedidoPronto ajuda a loja a registrar consertos e pedidos de impressão 3D, enviar um link ao cliente e coletar a autorização do orçamento. O serviço é oferecido "no estado em que está", sem promessa de funcionamento ininterrupto ou livre de erros.</p>
+<h3>3. Plano e cobrança</h3><p>Toda conta nova tem 2 dias grátis, sem cartão. Depois do teste é preciso assinar o plano mensal, com cobrança automática pelo Stripe. A loja pode cancelar quando quiser pelo portal de assinatura. Sem assinatura ativa, a loja não consegue criar nem alterar pedidos, e os links dos clientes continuam funcionando.</p>
+<h3>4. Não é aconselhamento</h3><p>A assinatura do cliente no orçamento serve como registro de autorização, mas o app não garante validade jurídica em qualquer situação. A loja é responsável por conferir valores, prazos, garantias e dados dos seus clientes.</p>
+<h3>5. Sua conta</h3><p>Você é responsável por manter sua senha em segurança e por tudo o que acontece na sua conta. Informe dados verdadeiros.</p>
+<h3>6. Dados que coletamos</h3><p>Coletamos o e-mail e a senha da loja (guardada de forma protegida pelo serviço de login), o WhatsApp e o endereço da loja, os pedidos, fotos, vídeos e comprovantes enviados e a data em que você aceitou estes termos. A loja é quem decide quais dados dos clientes cadastrar e deve usá-los só para o serviço combinado. Os dados ficam em serviços de terceiros que hospedam o app (como Supabase, Cloudflare e Stripe). Você pode pedir acesso, correção ou exclusão dos seus dados pelo e-mail de contato abaixo.</p>
+<h3>7. Anúncios</h3><p>A página que o cliente recebe pelo link poderá exibir anúncios. Os anúncios não aparecem no painel da loja.</p>
+<h3>8. Limite de responsabilidade</h3><p>Na medida permitida pela lei, não nos responsabilizamos por perdas, prejuízos ou decisões tomadas com base nas informações do app, nem por indisponibilidade, falhas ou perda de dados. Guarde cópia dos seus documentos importantes.</p>
+<h3>9. Mudanças e contato</h3><p>Podemos atualizar estes termos e, se a mudança for relevante, avisaremos no app. Estes termos seguem as leis do Brasil. Dúvidas ou pedidos sobre seus dados: nathanssgusso@gmail.com.</p>`);
+}
+function abrirNovidades() {
+  modal('🆕 Novidades', `<ul>
+<li>Aba Configurações: a lista de pedidos ficou mais limpa.</li>
+<li>Botão para trocar de loja sem precisar sair da conta.</li>
+<li>Botão para mudar o nome da loja.</li>
+<li>Várias lojas na mesma conta, com cadastro em uma janela grande.</li>
+<li>Você pode ver o aplicativo de exemplo antes de criar a conta.</li>
+<li>Plano mensal com 2 dias grátis, sem cartão.</li>
+<li>Modo Impressão 3D, com material, cor, tamanho e acabamento.</li>
+<li>Comprovante de pagamento e foto ou vídeo para o cliente.</li></ul><p>Tem uma ideia? <a href="#" id="irSugestao">Envie uma sugestão</a>.</p>`).querySelector('#irSugestao').onclick = ev => { ev.preventDefault(); abrirSugestoes(); };
+}
+function abrirSugestoes() {
+  const d = modal('💡 Sugestão ou ideia', `<p>Conte o que você gostaria de ver no app ou algo que não funcionou. Sua mensagem chega direto para o criador do app, sem precisar informar e-mail.</p><p class="suave">Não envie senhas nem dados pessoais sensíveis.</p><form id="fSug"><label>Sua mensagem<textarea name="texto" rows="5" required minlength="3" maxlength="2000"></textarea></label><button>Enviar sugestão</button></form><p id="msgSug" role="status"></p>`);
+  d.querySelector('#fSug').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.submitter, m = d.querySelector('#msgSug'); b.disabled = true; m.textContent = '';
+    try { checar(await db.from('sugestoes').insert({texto: new FormData(ev.target).get('texto').trim()})); ev.target.reset(); m.textContent = 'Sugestão enviada. Obrigado!'; }
+    catch (e) { m.textContent = 'Não deu para enviar agora. Tente de novo em instantes.'; }
+    b.disabled = false;
+  };
+}
+$('lnkTermos').onclick = ev => { ev.preventDefault(); abrirTermos(); };
+$('lnkNovidades').onclick = ev => { ev.preventDefault(); abrirNovidades(); };
+$('lnkSugestoes').onclick = ev => { ev.preventDefault(); abrirSugestoes(); };
 
 (async () => {
   try {
