@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v22';
+const VERSAO_SITE = 'v23';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -112,7 +112,7 @@ async function conferir() { if (!document.hidden && vigia) await vigia().catch((
 (function repetir() { setTimeout(async () => { await conferir(); repetir(); }, 5000); })();
 document.addEventListener('visibilitychange', conferir);
 
-function tela(html) { vigia = null; mexeu = false; app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
+function tela(html) { document.getElementById('dlgLoja')?.remove(); vigia = null; mexeu = false; app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
 function aoEnviar(id, fn) {
   $(id).onsubmit = async ev => {
     ev.preventDefault();
@@ -216,7 +216,7 @@ const titPlano = () => loja.acesso_livre ? 'Acesso livre' : loja.stripe_assinatu
 const painelPlano = () => planoMin() ? `<div class="card"><strong>${titPlano()}</strong><button class="sec" id="plano-abrir">Mostrar detalhes</button></div>` : `<div class="card"><strong>${titPlano()}</strong>${loja.acesso_livre ? '' : `<div>${loja.stripe_assinatura ? 'Acesso até' : 'Termina em'} ${new Date(loja.acesso_ate).toLocaleDateString('pt-BR')}</div>`}<div>Lojas: ${filiais.length} de ${loja.lojas_contratadas}</div><button class="sec" id="plano-fechar">Minimizar</button>
   ${loja.acesso_livre ? '' : loja.stripe_assinatura ? `<button id="mais">+ Adicionar loja (${reais(PRECO_FILIAL)}/mês)</button>${loja.lojas_contratadas >= 3 ? `<label>Número de lojas<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label><button class="sec" id="alterar">Atualizar lojas</button>` : ''}<button class="sec" id="portal">Cartão e cancelamento</button>` : '<button id="assinar">Assinar agora</button>'}
   ${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}
-  ${filiais.length < loja.lojas_contratadas ? `<form id="nf"><strong>Cadastrar loja ${filiais.length + 1}</strong>${campo('Nome da loja', 'nome', 'required maxlength="80"')}${campo('Endereço (rua e número)', 'endereco', 'required maxlength="200"')}<button>Cadastrar loja</button></form>` : ''}</div>`;
+  ${filiais.length < loja.lojas_contratadas ? `<button class="ok" id="cadLoja">Cadastrar loja ${filiais.length + 1}</button>` : ''}</div>`;
 function ligarPlano() {
   const ir = f => async () => { try { erro('Aguarde…'); await f(); } catch (e) { erro(e.message); } };
   const guardar = v => { try { localStorage.setItem('planoMin', v); } catch (e) {} telaLista(); };
@@ -231,7 +231,26 @@ function ligarPlano() {
   };
   if ($('alterar')) $('alterar').onclick = ir(async () => { await chamar({acao: 'alterar', lojas: +$('qtd').value}); await telaLista(); });
   app.querySelectorAll('.trocar').forEach(b => b.onclick = () => { filialAtual = null; try { localStorage.removeItem('filial'); } catch (e) {} telaLista(); });
-  if ($('nf')) aoEnviar('nf', async d => { checar(await db.from('filiais').insert(d)); await telaLista(); });
+  if ($('cadLoja')) $('cadLoja').onclick = abrirCadastroLoja;
+}
+let adiado = false;
+function abrirCadastroLoja() {
+  document.getElementById('dlgLoja')?.remove();
+  const n = filiais.length + 1, falta = loja.lojas_contratadas - filiais.length;
+  const d = document.createElement('dialog');
+  d.id = 'dlgLoja';
+  d.style.cssText = 'width:min(94vw,560px);max-height:92vh;overflow:auto;padding:28px 24px;border:2px solid var(--primaria);border-radius:18px;background:var(--card);color:var(--texto)';
+  d.innerHTML = `<h1 style="margin-top:0">Cadastre a loja ${n}</h1><p>Você contratou ${loja.lojas_contratadas} lojas e ${filiais.length === 1 ? 'só tem 1 cadastrada' : 'só tem ' + filiais.length + ' cadastradas'}. ${falta > 1 ? 'Faltam ' + falta + '. Cadastre uma de cada vez.' : 'Cadastre agora para começar a usar.'}</p><form id="fLoja">${campo('Nome da loja', 'nome', 'required maxlength="80"')}${campo('Endereço (rua e número)', 'endereco', 'required maxlength="200"')}<button>Cadastrar loja ${n}</button></form><button class="sec" id="depois">Agora não</button><p id="erroLoja" class="erro" role="alert"></p>`;
+  document.body.appendChild(d);
+  d.addEventListener('cancel', () => { adiado = true; });
+  d.querySelector('#depois').onclick = () => { adiado = true; d.remove(); };
+  d.querySelector('#fLoja').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.submitter; if (b) b.disabled = true;
+    try { checar(await db.from('filiais').insert(dados(ev.target))); adiado = false; d.remove(); await telaLista(); }
+    catch (e) { d.querySelector('#erroLoja').textContent = e.message || 'Algo deu errado'; if (b) b.disabled = false; }
+  };
+  d.showModal();
 }
 async function telaLista(pronta) {
   if (!pronta) {
@@ -249,12 +268,15 @@ async function telaLista(pronta) {
   };
   const lista = pronta ?? await buscar();
   usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
-  tela(`<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<button class="sec" id="renomear">Mudar o nome da loja</button><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+  const falta = loja.lojas_contratadas - filiais.length;
+  tela((falta > 0 ? `<div class="card" style="border:2px solid var(--primaria)"><strong style="font-size:20px">${falta === 1 ? 'Falta cadastrar 1 loja' : 'Faltam cadastrar ' + falta + ' lojas'}</strong><div>Você já contratou. Cadastre para usar.</div><button class="ok" id="cadTopo">Cadastrar loja ${filiais.length + 1}</button></div>` : '') + `<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<button class="sec" id="renomear">Mudar o nome da loja</button><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
     (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
     painelPlano() + seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
   ligarPlano();
   $('novo').onclick = telaNovo;
   $('renomear').onclick = telaRenomear;
+  if ($('cadTopo')) $('cadTopo').onclick = abrirCadastroLoja;
+  if (falta > 0 && !adiado) abrirCadastroLoja();
   $('ramo').onchange = async ev => {
     try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
   };
