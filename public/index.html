@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v16';
+const VERSAO_SITE = 'v17';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -179,13 +179,69 @@ function telaCadastro() {
   });
   $('voltar').onclick = telaEntrar;
 }
+// ---- Plano, lojas (filiais) e cobrança ----
+let loja = null, filiais = [], filialAtual = null, esperas = 0;
+const PRECO_BASE = 17.9, PRECO_FILIAL = 9.9;
+const preco = n => PRECO_BASE + PRECO_FILIAL * (n - 1);
+const reais = v => v.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+const liberada = () => loja.acesso_livre || new Date(loja.acesso_ate) > new Date();
+const opcoesLojas = (n = 1) => Array.from({length: 20}, (_, i) => `<option value="${i + 1}" ${i + 1 === n ? 'selected' : ''}>${i + 1} ${i ? 'lojas' : 'loja'}: ${reais(preco(i + 1))}/mês</option>`).join('');
+async function chamar(corpo) {
+  const {data, error} = await db.functions.invoke('assinar', {body: corpo});
+  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.erro || error.message);
+  return data;
+}
+async function carregarLoja() {
+  loja = checar(await db.from('lojas').select('*').single());
+  filiais = checar(await db.from('filiais').select('*').order('criado_em'));
+  if (!filiais.length) filiais = [checar(await db.from('filiais').insert({nome: 'Loja 1', endereco: loja.endereco || loja.nome}).select().single())];
+  let salva = null; try { salva = localStorage.getItem('filial'); } catch (e) {}
+  filialAtual = filiais.find(f => f.id === salva) || (filiais.length === 1 ? filiais[0] : null);
+}
+function telaPlano() {
+  tela(`<h1>${loja.stripe_assinatura ? 'Assinatura vencida' : 'Seu teste grátis acabou'}</h1><p>Para continuar usando, assine o plano mensal: ${reais(PRECO_BASE)} com 1 loja, mais ${reais(PRECO_FILIAL)} por loja ou filial adicional. A cobrança é automática todo mês e você cancela quando quiser.</p>
+    <label>Quantas lojas você vai usar?<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label>
+    <button id="pagar">Ir para o pagamento</button><button class="sec" id="sair">Sair</button>`);
+  $('pagar').onclick = async () => { try { erro('Abrindo o pagamento…'); location.href = (await chamar({acao: 'checkout', lojas: +$('qtd').value})).url; } catch (e) { erro(e.message); } };
+  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
+}
+function telaEscolherLoja() {
+  tela(`<h1>Qual loja você está operando?</h1>${filiais.map((f, i) => `<button data-f="${f.id}">Loja ${i + 1} · ${esc(f.nome)}</button>`).join('')}<button class="sec" id="sair">Sair</button>`);
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filialAtual = filiais.find(f => f.id === b.dataset.f); try { localStorage.setItem('filial', filialAtual.id); } catch (e) {} telaLista(); });
+  $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
+}
+const painelPlano = () => `<div class="card"><strong>${loja.acesso_livre ? 'Acesso livre' : loja.stripe_assinatura ? 'Assinatura ativa' : 'Teste grátis'}</strong>${loja.acesso_livre ? '' : `<div>${loja.stripe_assinatura ? 'Acesso até' : 'Termina em'} ${new Date(loja.acesso_ate).toLocaleDateString('pt-BR')}</div>`}<div>Lojas: ${filiais.length} de ${loja.lojas_contratadas}</div>
+  ${loja.acesso_livre ? '' : loja.stripe_assinatura ? `<label>Número de lojas<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label><button class="sec" id="alterar">Atualizar lojas</button><button class="sec" id="portal">Cartão e cancelamento</button>` : '<button id="assinar">Assinar agora</button>'}
+  ${filiais.length > 1 ? '<button class="sec" id="trocar">Trocar de loja</button>' : ''}
+  ${filiais.length < loja.lojas_contratadas ? `<form id="nf"><strong>Cadastrar loja ${filiais.length + 1}</strong>${campo('Nome da loja', 'nome', 'required maxlength="80"')}${campo('Endereço (rua e número)', 'endereco', 'required maxlength="200"')}<button>Cadastrar loja</button></form>` : ''}</div>`;
+function ligarPlano() {
+  const ir = f => async () => { try { erro('Aguarde…'); await f(); } catch (e) { erro(e.message); } };
+  if ($('assinar')) $('assinar').onclick = telaPlano;
+  if ($('portal')) $('portal').onclick = ir(async () => { location.href = (await chamar({acao: 'portal'})).url; });
+  if ($('alterar')) $('alterar').onclick = ir(async () => { await chamar({acao: 'alterar', lojas: +$('qtd').value}); await telaLista(); });
+  if ($('trocar')) $('trocar').onclick = () => { filialAtual = null; telaLista(); };
+  if ($('nf')) aoEnviar('nf', async d => { checar(await db.from('filiais').insert(d)); await telaLista(); });
+}
 async function telaLista(pronta) {
-  const buscar = async () => checar(await db.from('consertos').select('*').order('criado_em',{ascending:false}));
+  if (!pronta) {
+    await carregarLoja();
+    if (new URLSearchParams(location.search).get('pago')) {
+      if (!loja.stripe_assinatura && esperas++ < 20) { tela('<h1>Confirmando o pagamento…</h1><p>Aguarde alguns segundos.</p>'); return setTimeout(() => telaLista(), 3000); }
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+  if (!liberada()) return telaPlano();
+  if (!filialAtual) return telaEscolherLoja();
+  const buscar = async () => {
+    const q = db.from('consertos').select('*').order('criado_em', {ascending: false});
+    return checar(await (filialAtual.id === filiais[0].id ? q.or(`filial_id.eq.${filialAtual.id},filial_id.is.null`) : q.eq('filial_id', filialAtual.id)));
+  };
   const lista = pronta ?? await buscar();
   usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
-  tela(`<h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+  tela(`<p class="tag">${esc(filialAtual.nome)}</p><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
     (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
-    seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
+    painelPlano() + seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
+  ligarPlano();
   $('novo').onclick = telaNovo;
   $('ramo').onchange = async ev => {
     try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
@@ -201,7 +257,7 @@ function telaNovo() {
       const {material, cor, quantidade, tamanho, acabamento, modelo, defeito, ...resto} = d;
       d = {...resto, defeito: Object.entries({Material:material, Cor:cor, Quantidade:quantidade, Tamanho:tamanho, Acabamento:acabamento, Modelo:modelo, 'Observações':defeito}).filter(([,v]) => v).map(([k,v]) => `${k}: ${v}`).join('\n')};
     }
-    const c = checar(await db.from('consertos').insert(d).select().single()); await telaConserto(c); });
+    const c = checar(await db.from('consertos').insert({...d, filial_id: filialAtual.id}).select().single()); await telaConserto(c); });
   $('voltar').onclick = () => telaLista();
 }
 async function telaConserto(c, pronta) {
