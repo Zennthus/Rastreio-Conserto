@@ -56,7 +56,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v18';
+const VERSAO_SITE = 'v20';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -210,12 +210,17 @@ function telaEscolherLoja() {
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filialAtual = filiais.find(f => f.id === b.dataset.f); try { localStorage.setItem('filial', filialAtual.id); } catch (e) {} telaLista(); });
   $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
 }
-const painelPlano = () => `<div class="card"><strong>${loja.acesso_livre ? 'Acesso livre' : loja.stripe_assinatura ? 'Assinatura ativa' : 'Teste grátis'}</strong>${loja.acesso_livre ? '' : `<div>${loja.stripe_assinatura ? 'Acesso até' : 'Termina em'} ${new Date(loja.acesso_ate).toLocaleDateString('pt-BR')}</div>`}<div>Lojas: ${filiais.length} de ${loja.lojas_contratadas}</div>
+const planoMin = () => { try { return localStorage.getItem('planoMin') === '1'; } catch (e) { return false; } };
+const titPlano = () => loja.acesso_livre ? 'Acesso livre' : loja.stripe_assinatura ? 'Assinatura ativa' : 'Teste grátis';
+const painelPlano = () => planoMin() ? `<div class="card"><strong>${titPlano()}</strong><button class="sec" id="plano-abrir">Mostrar detalhes</button></div>` : `<div class="card"><strong>${titPlano()}</strong>${loja.acesso_livre ? '' : `<div>${loja.stripe_assinatura ? 'Acesso até' : 'Termina em'} ${new Date(loja.acesso_ate).toLocaleDateString('pt-BR')}</div>`}<div>Lojas: ${filiais.length} de ${loja.lojas_contratadas}</div><button class="sec" id="plano-fechar">Minimizar</button>
   ${loja.acesso_livre ? '' : loja.stripe_assinatura ? `<button id="mais">+ Adicionar loja (${reais(PRECO_FILIAL)}/mês)</button>${loja.lojas_contratadas >= 3 ? `<label>Número de lojas<select id="qtd">${opcoesLojas(loja.lojas_contratadas)}</select></label><button class="sec" id="alterar">Atualizar lojas</button>` : ''}<button class="sec" id="portal">Cartão e cancelamento</button>` : '<button id="assinar">Assinar agora</button>'}
-  ${filiais.length > 1 ? '<button class="sec" id="trocar">Trocar de loja</button>' : ''}
+  ${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}
   ${filiais.length < loja.lojas_contratadas ? `<form id="nf"><strong>Cadastrar loja ${filiais.length + 1}</strong>${campo('Nome da loja', 'nome', 'required maxlength="80"')}${campo('Endereço (rua e número)', 'endereco', 'required maxlength="200"')}<button>Cadastrar loja</button></form>` : ''}</div>`;
 function ligarPlano() {
   const ir = f => async () => { try { erro('Aguarde…'); await f(); } catch (e) { erro(e.message); } };
+  const guardar = v => { try { localStorage.setItem('planoMin', v); } catch (e) {} telaLista(); };
+  if ($('plano-abrir')) $('plano-abrir').onclick = () => guardar('0');
+  if ($('plano-fechar')) $('plano-fechar').onclick = () => guardar('1');
   if ($('assinar')) $('assinar').onclick = telaPlano;
   if ($('portal')) $('portal').onclick = ir(async () => { location.href = (await chamar({acao: 'portal'})).url; });
   if ($('mais')) $('mais').onclick = async () => {
@@ -224,7 +229,7 @@ function ligarPlano() {
     try { erro('Aguarde…'); await chamar({acao: 'alterar', lojas: n}); await telaLista(); } catch (e) { erro(e.message); }
   };
   if ($('alterar')) $('alterar').onclick = ir(async () => { await chamar({acao: 'alterar', lojas: +$('qtd').value}); await telaLista(); });
-  if ($('trocar')) $('trocar').onclick = () => { filialAtual = null; telaLista(); };
+  app.querySelectorAll('.trocar').forEach(b => b.onclick = () => { filialAtual = null; telaLista(); });
   if ($('nf')) aoEnviar('nf', async d => { checar(await db.from('filiais').insert(d)); await telaLista(); });
 }
 async function telaLista(pronta) {
@@ -243,17 +248,29 @@ async function telaLista(pronta) {
   };
   const lista = pronta ?? await buscar();
   usarRamo((await db.auth.getSession()).data.session?.user.user_metadata?.ramo === '3d');
-  tela(`<p class="tag">${esc(filialAtual.nome)}</p><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
+  tela(`<p class="tag">${esc(filialAtual.nome)}</p>${filiais.length > 1 ? '<button class="sec trocar">Trocar de loja</button>' : ''}<button class="sec" id="renomear">Mudar o nome da loja</button><h1>${t('Consertos','Pedidos')}</h1><button id="novo">+ Novo ${t('conserto','pedido')}</button><br>` +
     (lista.length ? lista.map(c => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-id="${c.id}">Abrir</button></div>`).join('') : `<p>Nenhum ${t('conserto','pedido')} ainda.</p>`) +
     painelPlano() + seletorRamo() + `<button class="sec" id="sair">Sair</button>`);
   ligarPlano();
   $('novo').onclick = telaNovo;
+  $('renomear').onclick = telaRenomear;
   $('ramo').onchange = async ev => {
     try { checar(await db.auth.updateUser({data:{ramo: ev.target.value}})); await telaLista(); } catch (e) { erro(e.message); }
   };
   observar(buscar, lista, telaLista);
   $('sair').onclick = async () => { await db.auth.signOut(); telaEntrar(); };
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => telaConserto(lista.find(c => c.id === b.dataset.id)).catch(e => erro(e.message)));
+}
+function telaRenomear() {
+  tela(`<h1>Nome da loja</h1><form id="f">${campo('Novo nome', 'nome', 'required maxlength="80"', filialAtual.nome)}<button>Salvar nome</button></form><button class="sec" id="voltar">Voltar</button>`);
+  $('voltar').onclick = () => telaLista();
+  aoEnviar('f', async d => {
+    const nome = (d.nome || '').trim(); if (!nome) throw new Error('Digite um nome.');
+    const {data, error} = await db.from('filiais').update({nome}).eq('id', filialAtual.id).select();
+    if (error) throw error;
+    if (!data.length) throw new Error('Não foi possível salvar o nome. Falta a permissão de editar no banco.');
+    await telaLista();
+  });
 }
 function telaNovo() {
   tela(`<h1>Novo ${t('conserto','pedido')}</h1><form id="f">${campo('Nome do cliente','cliente_nome','required maxlength="120"')}${campo('WhatsApp com DDD','cliente_whatsapp','type="tel" maxlength="30"')}${campo(t('Aparelho','Peça'),'aparelho','required maxlength="120"')}${t('', lista3d('Material (opcional)','material',['PLA','PETG','ABS','TPU (flexível)','Resina','A combinar']) + campo('Cor (opcional)','cor','maxlength="60"') + campo('Quantidade (opcional)','quantidade','type="number" min="1" step="1"') + campo('Tamanho (opcional)','tamanho','maxlength="80" placeholder="Ex.: 10 x 5 x 3 cm"') + lista3d('Acabamento (opcional)','acabamento',['Sem acabamento','Lixado','Pintado']) + campo('Link do modelo STL (opcional)','modelo','inputmode="url" maxlength="300"'))}<label>${t('Defeito','Observações (opcional)')}<textarea name="defeito" rows="4" maxlength="${t(2000,1400)}"></textarea></label><button>Salvar</button></form><button class="sec" id="voltar">Voltar</button>`);
