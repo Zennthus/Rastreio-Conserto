@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#181b22" media="(prefers-color-scheme: dark)">
-<title>Rastreio de Conserto</title>
+<title>MeuPedidoPronto</title>
 <style>
 :root{color-scheme:light dark;--bg:#f5f7fb;--card:#fff;--texto:#111827;--suave:#6b7280;--borda:#e5e7eb;--primaria:#4f46e5;--primaria-h:#4338ca;--ok:#16a34a;--perigo:#dc2626;--sombra:0 1px 3px rgba(0,0,0,.08);--link:#4f46e5}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b22;--texto:#e5e7eb;--suave:#9aa3b2;--borda:#2a2f3a;--sombra:none;--link:#a5b4fc}}
@@ -42,7 +42,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 </style>
 </head>
 <body>
-<header class="topo"><div class="logo">🔧 Rastreio de Conserto</div></header>
+<header class="topo"><div class="logo">🔧 MeuPedidoPronto</div></header>
 <dialog id="boasvindas" class="aviso" aria-labelledby="bv">
   <h2 id="bv">👋 Isto é um protótipo</h2>
   <p>Este site é um projeto em teste, criado por Nathan S Gusso.</p>
@@ -58,7 +58,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v25';
+const VERSAO_SITE = 'v26';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -81,7 +81,7 @@ const t = (conserto, tres) => impressao3d ? tres : conserto;
 function usarRamo(eh3d) {
   impressao3d = eh3d;
   Object.assign(NOMES, {recebido:t('Recebido','Pedido recebido'), analisado:t('Analisado','Modelo analisado'), em_conserto:t('Em conserto','Imprimindo'), pronto:t('Pronto para buscar','Peça pronta')});
-  document.title = t('Rastreio de Conserto','Rastreio de Impressão 3D');
+  document.title = 'MeuPedidoPronto';
   document.querySelector('.logo').textContent = t('🔧 ','🖨️ ') + document.title;
 }
 const lista3d = (rotulo, nome, opcoes) => `<label>${rotulo}<select name="${nome}"><option value="">Não informar</option>${opcoes.map(o => `<option>${o}</option>`).join('')}</select></label>`;
