@@ -60,7 +60,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v27';
+const VERSAO_SITE = 'v28';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -152,14 +152,13 @@ async function prepararArquivo(f) {
 const cabecalhoLogin = ativa => `<div class="entrada"><h1>🔧 MeuPedidoPronto</h1><p>Entre ou crie sua conta para continuar.</p><p class="suave">🔒 Os dados dos seus clientes não são públicos.</p></div><div class="abas"><button class="${ativa === 'entrar' ? '' : 'sec'}" id="tabEntrar">Entrar</button><button class="${ativa === 'criar' ? '' : 'sec'}" id="tabCriar">Criar conta</button></div>`;
 function ligarLogin() { $('tabEntrar').onclick = telaEntrar; $('tabCriar').onclick = telaCadastro; }
 function telaEntrar() {
-  tela(`${cabecalhoLogin('entrar')}<form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button class="sec" id="demo">Ver o aplicativo de exemplo</button>`);
+  tela(`${cabecalhoLogin('entrar')}<form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form>`);
   ligarLogin();
   aoEnviar('f', async d => {
     const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
     if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
     checar(r); await telaLista();
   });
-  $('demo').onclick = telaDemo;
 }
 function telaConfirmar(email) {
   tela(`<h1>Confira seu e-mail</h1><p>Toque no link de confirmação enviado para <b>${esc(email)}</b> e depois entre com sua senha. Olhe também o spam.</p><button id="reenviar">Reenviar e-mail</button><p id="aviso" role="status"></p><button class="sec" id="voltar">Voltar para entrar</button>`);
@@ -453,38 +452,6 @@ async function telaCliente(pronto) {
   };
 }
 
-// ---- Modo demonstração: dados de exemplo, nada é salvo, nada usa o banco ----
-const DEMO = () => [
-  {cliente_nome: 'Maria Souza', aparelho: t('Celular Samsung A32', 'Suporte para celular'), defeito: t('Tela quebrada depois de uma queda.', 'Material: PLA\nCor: Preto'), situacao: 'recebido', valor: null, prazo: null, servico: null},
-  {cliente_nome: 'João Pereira', aparelho: t('Notebook Dell', 'Engrenagem de reposição'), defeito: t('Não liga.', 'Material: PETG\nQuantidade: 2'), situacao: 'aguardando', valor: 180, prazo: '3 dias', servico: t('Troca da fonte de energia.', 'Impressão de 2 peças em PETG.')},
-  {cliente_nome: 'Ana Lima', aparelho: t('Controle de videogame', 'Miniatura decorativa'), defeito: t('Botão travado.', 'Material: Resina\nAcabamento: Pintado'), situacao: 'pronto', valor: 60, prazo: '1 dia', servico: t('Limpeza e troca do botão.', 'Impressão e pintura.')}
-];
-function telaPedirCadastro() {
-  tela(`<h1>Crie sua conta para continuar</h1><p>Você ganha <b>2 dias grátis</b>, sem cartão. Depois do teste, é preciso assinar o plano: ${reais(PRECO_BASE)}/mês com 1 loja.</p><button id="criar">Criar conta e começar o teste</button><button class="sec" id="tenho">Já tenho conta</button><button class="sec" id="voltar">Voltar ao exemplo</button>`);
-  $('criar').onclick = telaCadastro;
-  $('tenho').onclick = telaEntrar;
-  $('voltar').onclick = telaDemo;
-}
-function telaDemo() {
-  const lista = DEMO();
-  tela(`<div class="card"><strong>Modo demonstração</strong><div>Estes são dados de exemplo e nada é salvo. Para usar de verdade, crie sua conta grátis.</div><button id="criar">Criar minha conta grátis</button><button class="sec" id="tenho">Já tenho conta</button></div>` +
-    `<p class="tag">Loja exemplo</p><h1>${t('Consertos', 'Pedidos')}</h1><button id="novo">+ Novo ${t('conserto', 'pedido')}</button><br>` +
-    lista.map((c, i) => `<div class="card"><strong>${esc(c.cliente_nome)} · ${esc(c.aparelho)}</strong><div class="tag">${NOMES[c.situacao]}</div><button class="sec" data-i="${i}">Abrir</button></div>`).join('') +
-    `<div class="card"><strong>Teste grátis</strong><div>2 dias grátis ao criar a conta, sem cartão.</div><button class="sec" id="mais">+ Adicionar loja (${reais(PRECO_FILIAL)}/mês)</button><button class="sec" id="renomear">Mudar o nome da loja</button></div>`);
-  $('criar').onclick = telaCadastro;
-  $('tenho').onclick = telaEntrar;
-  ['novo', 'mais', 'renomear'].forEach(id => $(id).onclick = telaPedirCadastro);
-  app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => telaDemoConserto(lista[+b.dataset.i]));
-}
-function telaDemoConserto(c) {
-  tela(`<h1>${esc(c.aparelho)}</h1><div class="card"><strong>${esc(c.cliente_nome)}</strong><div class="pre">${esc(c.defeito)}</div><div class="tag">${NOMES[c.situacao]}</div></div>` +
-    `<div class="card"><strong>Orçamento</strong><div>${esc(c.servico || 'A definir')}</div><div>Valor: ${dinheiro(c.valor)} · Prazo: ${esc(c.prazo || 'A definir')}</div><button id="salvar">Salvar orçamento</button></div>` +
-    `<div class="card"><strong>Situação</strong><div>Agora: ${NOMES[c.situacao]}</div><button class="sec" id="mudar">Mudar situação</button></div>` +
-    `<button id="zap">Enviar link no WhatsApp</button><button class="sec" id="voltar">Voltar à lista</button>`);
-  ['salvar', 'mudar', 'zap'].forEach(id => $(id).onclick = telaPedirCadastro);
-  $('voltar').onclick = telaDemo;
-}
-
 // ---- Publicidade (Google AdSense), só na página que o cliente recebe pelo link ----
 // Preencha com os seus códigos do AdSense. Enquanto estiver vazio, nenhum anúncio aparece.
 const ADSENSE_CLIENT = '';      // exemplo: 'ca-pub-1234567890123456'
@@ -537,7 +504,6 @@ function abrirNovidades() {
 <li>Botão para trocar de loja sem precisar sair da conta.</li>
 <li>Botão para mudar o nome da loja.</li>
 <li>Várias lojas na mesma conta, com cadastro em uma janela grande.</li>
-<li>Você pode ver o aplicativo de exemplo antes de criar a conta.</li>
 <li>Plano mensal com 2 dias grátis, sem cartão.</li>
 <li>Modo Impressão 3D, com material, cor, tamanho e acabamento.</li>
 <li>Comprovante de pagamento e foto ou vídeo para o cliente.</li></ul><p>Tem uma ideia? <a href="#" id="irSugestao">Envie uma sugestão</a>.</p>`).querySelector('#irSugestao').onclick = ev => { ev.preventDefault(); abrirSugestoes(); };
@@ -556,11 +522,33 @@ $('lnkTermos').onclick = ev => { ev.preventDefault(); abrirTermos(); };
 $('lnkNovidades').onclick = ev => { ev.preventDefault(); abrirNovidades(); };
 $('lnkSugestoes').onclick = ev => { ev.preventDefault(); abrirSugestoes(); };
 
+// ---- Popup com o número de lojas cadastradas (para atrair o lojista) ----
+async function mostrarPopupLojas() {
+  try { if (sessionStorage.getItem('viuLojas')) return; } catch (e) {}
+  let n = 0;
+  try { n = Number(checar(await db.rpc('total_lojas'))) || 0; } catch (e) { return; }
+  if (n < 1) return;
+  const bv = $('boasvindas');
+  if (bv?.open) await new Promise(r => bv.addEventListener('close', r, {once: true}));
+  document.getElementById('dlgLojas')?.remove();
+  const d = document.createElement('dialog');
+  d.id = 'dlgLojas'; d.className = 'aviso'; d.setAttribute('aria-labelledby', 'tLojas');
+  d.innerHTML = `<h2 id="tLojas">🎉 ${n} ${n === 1 ? 'loja já está cadastrada' : 'lojas já estão cadastradas'}</h2><p>${n === 1 ? 'Uma loja já usa' : 'Lojas como a sua já usam'} o MeuPedidoPronto para organizar consertos e pedidos e mandar o link de acompanhamento ao cliente.</p><p class="suave">Cadastre a sua e ganhe 2 dias grátis, sem cartão.</p><button id="lojasCriar">Quero cadastrar minha loja</button><button class="sec" id="lojasFechar">Fechar</button>`;
+  document.body.appendChild(d);
+  d.addEventListener('close', () => d.remove());
+  d.querySelector('#lojasFechar').onclick = () => d.close();
+  d.querySelector('#lojasCriar').onclick = () => { d.close(); telaCadastro(); };
+  try { sessionStorage.setItem('viuLojas', '1'); } catch (e) {}
+  d.showModal();
+}
+
 (async () => {
   try {
     if (token) return await telaCliente();
     const { data } = await db.auth.getSession();
-    data.session ? await telaLista() : telaDemo();
+    if (data.session) return await telaLista();
+    telaCadastro();
+    mostrarPopupLojas();
   } catch (e) { tela('<h1>Não deu para carregar</h1>'); erro(e.message); }
 })();
 </script>
