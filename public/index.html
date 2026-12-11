@@ -60,7 +60,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v28';
+const VERSAO_SITE = 'v31';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -177,11 +177,15 @@ function telaConfirmar(email) {
   $('voltar').onclick = telaEntrar;
 }
 function telaCadastro() {
-  tela(`${cabecalhoLogin('criar')}<form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('WhatsApp','whatsapp','type="tel" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<label class="check"><input type="checkbox" name="termos" required><span>Li e aceito os <a href="#" id="verTermos">Termos e Condições</a></span></label><p class="suave">Você ganha 2 dias grátis, sem cartão.</p><button>Criar conta</button></form>`);
+  tela(`${cabecalhoLogin('criar')}<form id="f">${campo('Nome da loja','nome','required maxlength="120"')}${campo('CPF ou CNPJ','documento','required inputmode="numeric" minlength="11" maxlength="18" autocomplete="off"')}<p class="suave" style="margin-top:-6px">Serve só para evitar contas repetidas e não pode ser alterado depois.</p>${campo('WhatsApp (com DDD)','whatsapp','type="tel" required minlength="10" maxlength="30"')}${campo('Endereço da loja (rua e número)','endereco','required minlength="5" maxlength="200" autocomplete="street-address"')}${seletorRamo()}${campo('E-mail','email','type="email" required')}${campo('Senha (mínimo 8)','senha','type="password" required minlength="8"')}<label class="check"><input type="checkbox" name="termos" required><span>Li e aceito os <a href="#" id="verTermos">Termos e Condições</a></span></label><p class="suave">Você ganha 2 dias grátis, sem cartão.</p><button>Criar conta</button></form>`);
   ligarLogin();
   $('verTermos').onclick = ev => { ev.preventDefault(); abrirTermos(); };
   aoEnviar('f', async d => {
-    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo, termos_em:new Date().toISOString()}, emailRedirectTo: location.origin + location.pathname}}));
+    const doc = d.documento.replace(/\D/g, '');
+    if (!checar(await db.rpc('documento_valido', {d: doc}))) throw new Error('CPF ou CNPJ inválido. Confira os números.');
+    if (d.whatsapp.replace(/\D/g, '').length < 10) throw new Error('Informe o WhatsApp com DDD.');
+    if (!checar(await db.rpc('cadastro_disponivel', {p_documento: doc, p_whatsapp: d.whatsapp}))) throw new Error('Já existe uma conta com esse CPF/CNPJ ou WhatsApp. Se for sua, use a aba Entrar.');
+    const r = checar(await db.auth.signUp({email:d.email, password:d.senha, options:{data:{nome:d.nome, documento:doc, whatsapp:d.whatsapp, endereco:d.endereco, ramo:d.ramo, termos_em:new Date().toISOString()}, emailRedirectTo: location.origin + location.pathname}}).then(x => { if (/database error/i.test(x.error?.message || '')) throw new Error('Não deu para criar a conta. Confira se o CPF/CNPJ e o WhatsApp não foram usados em outra conta.'); return x; }));
     if (r.session) await telaLista();
     else telaConfirmar(d.email);
   });
@@ -198,8 +202,11 @@ async function chamar(corpo) {
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.erro || error.message);
   return data;
 }
+const ADMIN_EMAIL = 'nathanssgusso@gmail.com';
+let ehAdmin = false; // só esconde/mostra a aba; quem protege os dados é o banco (painel_admin)
 async function carregarLoja() {
   loja = checar(await db.from('lojas').select('*').single());
+  ehAdmin = (await db.auth.getSession()).data.session?.user?.email === ADMIN_EMAIL;
   filiais = checar(await db.from('filiais').select('*').order('criado_em'));
   if (!filiais.length) filiais = [checar(await db.from('filiais').insert({nome: 'Loja 1', endereco: loja.endereco || loja.nome}).select().single())];
   let salva = null; try { salva = localStorage.getItem('filial'); } catch (e) {}
@@ -272,10 +279,67 @@ function abrirCadastroLoja() {
   };
   d.showModal();
 }
-const abas = ativa => `<div class="abas"><button class="${ativa === 'pedidos' ? '' : 'sec'}" id="abaPedidos">${t('Consertos', 'Pedidos')}</button><button class="${ativa === 'config' ? '' : 'sec'}" id="abaConfig">Configurações</button></div>`;
+const abas = ativa => `<div class="abas"><button class="${ativa === 'pedidos' ? '' : 'sec'}" id="abaPedidos">${t('Consertos', 'Pedidos')}</button><button class="${ativa === 'config' ? '' : 'sec'}" id="abaConfig">Configurações</button>${ehAdmin ? `<button class="${ativa === 'admin' ? '' : 'sec'}" id="abaAdmin">📊 Admin</button>` : ''}</div>`;
 function ligarAbas() {
   $('abaPedidos').onclick = () => telaLista();
   $('abaConfig').onclick = () => telaConfig();
+  if ($('abaAdmin')) $('abaAdmin').onclick = telaAdmin;
+}
+
+// ---- Painel do administrador (só aparece para o ADMIN_EMAIL; o banco recusa qualquer outro) ----
+const diasDesde = d => Math.floor((Date.now() - new Date(d)) / 864e5);
+const dataBR = d => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
+const quando = d => !d ? 'nunca' : diasDesde(d) === 0 ? 'hoje' : diasDesde(d) === 1 ? 'ontem' : `há ${diasDesde(d)} dias`;
+function zapLink(x, situacao) {
+  const n = String(x.whatsapp || '').replace(/\D/g, '');
+  if (n.length < 10) return '';
+  const msg = situacao === 'nunca'
+    ? `Olá! Aqui é o Nathan, do MeuPedidoPronto. Vi que a ${x.nome} criou a conta mas ainda não cadastrou nenhum pedido. Posso te ajudar com alguma dúvida ou dificuldade?`
+    : `Olá! Aqui é o Nathan, do MeuPedidoPronto. Percebi que a ${x.nome} ficou um tempo sem usar o app. Aconteceu alguma coisa? Quero muito ouvir sua opinião para melhorar.`;
+  return `https://wa.me/${n.length <= 11 ? '55' + n : n}?text=${encodeURIComponent(msg)}`;
+}
+async function telaAdmin() {
+  if (!ehAdmin) return telaLista();
+  tela(abas('admin') + '<h1>📊 Painel</h1><p class="suave">Carregando…</p>');
+  ligarAbas();
+  let lista;
+  try { lista = checar(await db.rpc('painel_admin')); } catch (e) { return erro('Não deu para carregar o painel: ' + (e.message || '')); }
+  const situacao = x => x.total_pedidos === 0 ? 'nunca' : (x.ultimo_pedido && diasDesde(x.ultimo_pedido) < 7 ? 'usando' : 'parou');
+  const lojas = lista.filter(x => x.loja_id !== loja.id && !x.acesso_livre);
+  const outras = lista.filter(x => x.loja_id === loja.id || x.acesso_livre);
+  const conta = k => lojas.filter(x => situacao(x) === k).length;
+  const ordem = {nunca: 0, parou: 1, usando: 2};
+  lojas.sort((a, b) => ordem[situacao(a)] - ordem[situacao(b)] || new Date(a.ultimo_pedido || a.criada_em) - new Date(b.ultimo_pedido || b.criada_em));
+  const rotulo = {nunca: '⚪ Nunca usou', parou: '🟠 Parou de usar', usando: '🟢 Usando'};
+  const cartao = (x, sit) => {
+    const zap = sit ? zapLink(x, sit) : '', tel = String(x.whatsapp || '').replace(/\D/g, '');
+    return `<div class="card"><strong>${esc(x.nome)}</strong>${sit ? `<div class="tag">${rotulo[sit]}${sit === 'parou' ? ' · último pedido ' + quando(x.ultimo_pedido) : ''}</div>` : '<div class="tag">Conta sua / acesso livre</div>'}
+      <div class="suave">${esc(x.endereco || 'Sem endereço')}</div>
+      <div>Pedidos: <b>${x.total_pedidos}</b> (7 dias: ${x.pedidos_7d} · 30 dias: ${x.pedidos_30d})</div>
+      <div>Clientes que abriram o link: <b>${x.clientes_que_abriram}</b></div>
+      <div>Último login: ${x.ultimo_login ? quando(x.ultimo_login) : 'nunca'} · Criada em ${dataBR(x.criada_em)}</div>
+      <div>${x.acesso_livre ? 'Acesso livre' : x.assinante ? '✅ Assinante' : new Date(x.acesso_ate) <= Date.now() ? '⌛ <b>Teste vencido</b> em ' + dataBR(x.acesso_ate) + ', não assinou' : 'Teste grátis até ' + dataBR(x.acesso_ate)}</div>
+      ${x.email ? `<div class="suave">E-mail: <a href="mailto:${esc(x.email)}">${esc(x.email)}</a></div>` : ''}
+      ${zap ? `<a class="btn ok" target="_blank" rel="noopener" href="${esc(zap)}">Chamar no WhatsApp</a>` : ''}${tel.length >= 10 ? `<a class="btn sec" href="tel:+55${tel.slice(-11)}">Ligar ${esc(x.whatsapp)}</a>` : ''}</div>`;
+  };
+  tela(abas('admin') + `<h1>📊 Painel</h1>
+    <div class="card"><strong>${lojas.length} ${lojas.length === 1 ? 'loja de lojista' : 'lojas de lojistas'}</strong>
+      <div>🟢 Usando (pedido nos últimos 7 dias): <b>${conta('usando')}</b></div>
+      <div>🟠 Pararam de usar: <b>${conta('parou')}</b></div>
+      <div>⚪ Nunca cadastraram um pedido: <b>${conta('nunca')}</b></div>
+      <div>✅ Assinantes: <b>${lojas.filter(x => x.assinante).length}</b></div>
+      <div class="suave">Não conta a sua conta nem contas de acesso livre.</div></div>
+    <div class="card"><strong>Visão geral</strong>
+      <div>🆕 Cadastros nos últimos 7 dias: <b>${lojas.filter(x => diasDesde(x.criada_em) < 7).length}</b></div>
+      <div>⏳ Testes que acabam em até 3 dias: <b>${lojas.filter(x => !x.assinante && new Date(x.acesso_ate) > Date.now() && (new Date(x.acesso_ate) - Date.now()) < 3 * 864e5).length}</b></div>
+      <div>⌛ Testes vencidos sem assinar: <b>${lojas.filter(x => !x.assinante && new Date(x.acesso_ate) <= Date.now()).length}</b></div>
+      <div>📦 Pedidos no total (todas as lojas): <b>${lojas.reduce((a, x) => a + x.total_pedidos, 0)}</b> · últimos 7 dias: <b>${lojas.reduce((a, x) => a + x.pedidos_7d, 0)}</b></div>
+      <div>👀 Clientes que abriram o link: <b>${lojas.reduce((a, x) => a + x.clientes_que_abriram, 0)}</b> de ${lojas.reduce((a, x) => a + x.total_pedidos, 0)} pedidos</div>
+      <button class="sec" id="atualizar">Atualizar</button></div>
+    ${lojas.length ? '<h2>Lojas (quem precisa de contato vem primeiro)</h2>' + lojas.map(x => cartao(x, situacao(x))).join('') : '<p class="suave">Ainda não há lojas de outros lojistas.</p>'}
+    ${outras.length ? '<h2>Suas contas</h2>' + outras.map(x => cartao(x, null)).join('') : ''}`);
+  ligarAbas();
+  $('atualizar').onclick = telaAdmin;
 }
 function telaConfig() {
   tela(abas('config') + `<h1>Configurações</h1><div class="card"><strong>Sua loja</strong><div>${esc(filialAtual.nome)}</div><button class="sec" id="renomear">Mudar o nome da loja</button></div>` + painelPlano() + `<div class="card">${seletorRamo()}</div><button class="sec" id="sair">Sair da conta</button>`);
@@ -493,7 +557,7 @@ function abrirTermos() {
 <h3>3. Plano e cobrança</h3><p>Toda conta nova tem 2 dias grátis, sem cartão. Depois do teste é preciso assinar o plano mensal, com cobrança automática pelo Stripe. A loja pode cancelar quando quiser pelo portal de assinatura. Sem assinatura ativa, a loja não consegue criar nem alterar pedidos, e os links dos clientes continuam funcionando.</p>
 <h3>4. Não é aconselhamento</h3><p>A assinatura do cliente no orçamento serve como registro de autorização, mas o app não garante validade jurídica em qualquer situação. A loja é responsável por conferir valores, prazos, garantias e dados dos seus clientes.</p>
 <h3>5. Sua conta</h3><p>Você é responsável por manter sua senha em segurança e por tudo o que acontece na sua conta. Informe dados verdadeiros.</p>
-<h3>6. Dados que coletamos</h3><p>Coletamos o e-mail e a senha da loja (guardada de forma protegida pelo serviço de login), o WhatsApp e o endereço da loja, os pedidos, fotos, vídeos e comprovantes enviados e a data em que você aceitou estes termos. A loja é quem decide quais dados dos clientes cadastrar e deve usá-los só para o serviço combinado. Os dados ficam em serviços de terceiros que hospedam o app (como Supabase, Cloudflare e Stripe). Você pode pedir acesso, correção ou exclusão dos seus dados pelo e-mail de contato abaixo.</p>
+<h3>6. Dados que coletamos</h3><p>Coletamos o e-mail e a senha da loja (guardada de forma protegida pelo serviço de login), o CPF ou CNPJ (usado só para evitar contas repetidas), o WhatsApp e o endereço da loja, os pedidos, fotos, vídeos e comprovantes enviados e a data em que você aceitou estes termos. A loja é quem decide quais dados dos clientes cadastrar e deve usá-los só para o serviço combinado. Os dados ficam em serviços de terceiros que hospedam o app (como Supabase, Cloudflare e Stripe). Você pode pedir acesso, correção ou exclusão dos seus dados pelo e-mail de contato abaixo.</p>
 <h3>7. Anúncios</h3><p>A página que o cliente recebe pelo link poderá exibir anúncios. Os anúncios não aparecem no painel da loja.</p>
 <h3>8. Limite de responsabilidade</h3><p>Na medida permitida pela lei, não nos responsabilizamos por perdas, prejuízos ou decisões tomadas com base nas informações do app, nem por indisponibilidade, falhas ou perda de dados. Guarde cópia dos seus documentos importantes.</p>
 <h3>9. Mudanças e contato</h3><p>Podemos atualizar estes termos e, se a mudança for relevante, avisaremos no app. Estes termos seguem as leis do Brasil. Dúvidas ou pedidos sobre seus dados: nathanssgusso@gmail.com.</p>`);
@@ -503,6 +567,7 @@ function abrirNovidades() {
 <li>Aba Configurações: a lista de pedidos ficou mais limpa.</li>
 <li>Botão para trocar de loja sem precisar sair da conta.</li>
 <li>Botão para mudar o nome da loja.</li>
+<li>Cadastro com CPF ou CNPJ e WhatsApp, sem repetir contas.</li>
 <li>Várias lojas na mesma conta, com cadastro em uma janela grande.</li>
 <li>Plano mensal com 2 dias grátis, sem cartão.</li>
 <li>Modo Impressão 3D, com material, cor, tamanho e acabamento.</li>
