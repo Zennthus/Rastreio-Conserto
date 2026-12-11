@@ -40,19 +40,36 @@ ol{list-style:none;padding:0}li{padding:10px;color:var(--suave)}li.feito{color:v
 img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radius:10px}
 .copy{margin:0;padding:0 16px 24px;text-align:center;font-size:.7rem;line-height:1.4;color:var(--suave);opacity:.85}.copy p{margin:4px 0}.copy a{color:inherit;text-decoration:underline}
 .entrada{text-align:center}.entrada h1{font-size:28px;margin-bottom:6px}.entrada p{margin:0 0 8px}.suave{color:var(--suave);font-size:14px}
+.planos{max-width:480px;margin:0 auto;padding:0 16px 24px}.planos h2{margin-top:8px}.planos p{margin:6px 0}.planos ul{margin:8px 0;padding-left:20px}.planos li{list-style:disc;padding:2px 0;color:inherit}
 .modal{width:min(560px,calc(100% - 24px));max-height:88vh;overflow:auto}.modal h3{font-size:1rem;margin:18px 0 6px}.modal p,.modal li{color:inherit;padding:0}.modal ul{padding-left:20px}.modal li{list-style:disc;margin:4px 0}
 </style>
 </head>
 <body>
 <header class="topo"><div class="logo">🔧 MeuPedidoPronto</div></header>
 <dialog id="boasvindas" class="aviso" aria-labelledby="bv">
-  <h2 id="bv">👋 Isto é um protótipo</h2>
-  <p>Este site é um projeto em teste, criado por Nathan S Gusso.</p>
+  <h2 id="bv">👋 Versão beta</h2>
+  <p>O MeuPedidoPronto está em versão beta, criado por Nathan S Gusso.</p>
   <p>Ele serve para a loja registrar um serviço e para o cliente acompanhar o andamento, ver o orçamento e autorizar pelo celular.</p>
-  <p>Pode ficar tranquilo com o link. Por ser um teste, algumas coisas ainda podem falhar.</p>
+  <p>Pode ficar tranquilo com o link. Por ser uma versão beta, ainda estamos melhorando e algumas coisas podem falhar. Se achar algo estranho, use o link "Sugestões" no rodapé.</p>
   <button id="entendi" disabled></button>
 </dialog>
 <main id="app">Carregando…</main>
+<section id="planos" class="planos" aria-labelledby="pl-t">
+  <h2 id="pl-t">Como funciona e quanto custa</h2>
+  <div class="card"><strong>O que é</strong>
+    <p>O MeuPedidoPronto é um sistema online para assistências técnicas e pequenas lojas de conserto. A loja registra o serviço e manda um link; o cliente acompanha o andamento, vê o orçamento e autoriza pelo celular. Funciona direto no navegador, sem instalar nada.</p>
+  </div>
+  <div class="card"><strong>Plano mensal</strong>
+    <ul>
+      <li>2 dias grátis para testar, sem cartão.</li>
+      <li>Depois, R$&nbsp;17,90 por mês com 1 loja.</li>
+      <li>R$&nbsp;9,90 por mês a mais para cada loja ou filial adicional.</li>
+      <li>Cobrança automática todo mês no cartão, processada pelo Stripe.</li>
+      <li>Cancele quando quiser, pelo portal de assinatura dentro do app.</li>
+    </ul>
+    <p class="suave">Dúvidas e suporte: <a href="mailto:nathanssgusso@gmail.com">nathanssgusso@gmail.com</a></p>
+  </div>
+</section>
 <footer class="copy"><p>© 2026 Nathan S Gusso · <span id="versao"></span> · <a href="#" id="lnkNovidades">Novidades</a> · <a href="#" id="lnkTermos">Termos e Condições</a> · <a href="#" id="lnkSugestoes">Sugestões</a></p><p>Dono e criador do MeuPedidoPronto: <a href="https://zennthus.github.io/Portfolio/" target="_blank" rel="noopener">Nathan Souza Gusso</a></p></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -60,9 +77,9 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v32';
+const VERSAO_SITE = 'v34';
 document.getElementById('versao').textContent = VERSAO_SITE;
-// Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
+// Aviso de versão beta: só na primeira visita, com 5 segundos de espera.
 (function () {
   try { if (localStorage.getItem('viuAviso')) return; } catch (e) {}
   const aviso = document.getElementById('boasvindas'), b = document.getElementById('entendi');
@@ -116,7 +133,7 @@ async function conferir() { if (!document.hidden && vigia) await vigia().catch((
 (function repetir() { setTimeout(async () => { await conferir(); repetir(); }, 5000); })();
 document.addEventListener('visibilitychange', conferir);
 
-function tela(html) { document.getElementById('dlgLoja')?.remove(); vigia = null; mexeu = false; app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
+function tela(html) { const pl = document.getElementById('planos'); if (pl) pl.hidden = !html.includes('class="entrada"'); document.getElementById('dlgLoja')?.remove(); vigia = null; mexeu = false; app.innerHTML = html + '<p id="erro" class="erro" role="alert"></p>'; scrollTo(0,0); }
 function aoEnviar(id, fn) {
   $(id).onsubmit = async ev => {
     ev.preventDefault();
