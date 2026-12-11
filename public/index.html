@@ -73,11 +73,15 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 <footer class="copy"><p>© 2026 Nathan S Gusso · <span id="versao"></span> · <a href="#" id="lnkNovidades">Novidades</a> · <a href="#" id="lnkTermos">Termos e Condições</a> · <a href="#" id="lnkSugestoes">Sugestões</a></p><p>Dono e criador do MeuPedidoPronto: <a href="https://zennthus.github.io/Portfolio/" target="_blank" rel="noopener">Nathan Souza Gusso</a></p></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+// Link do e-mail "esqueci minha senha": o Supabase manda #...type=recovery (ou #error=... se o link venceu).
+const hashLink = new URLSearchParams(location.hash.slice(1));
+let recuperando = hashLink.get('type') === 'recovery';
+const linkSenhaInvalido = !!hashLink.get('error_code') || hashLink.get('error') === 'access_denied';
 // Chave "publishable": pode ficar no site. Quem protege os dados é o RLS do banco.
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v34';
+const VERSAO_SITE = 'v35';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de versão beta: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -169,14 +173,58 @@ async function prepararArquivo(f) {
 const cabecalhoLogin = ativa => `<div class="entrada"><h1>🔧 MeuPedidoPronto</h1><p>Entre ou crie sua conta para continuar.</p><p class="suave">🔒 Os dados dos seus clientes não são públicos.</p></div><div class="abas"><button class="${ativa === 'entrar' ? '' : 'sec'}" id="tabEntrar">Entrar</button><button class="${ativa === 'criar' ? '' : 'sec'}" id="tabCriar">Criar conta</button></div>`;
 function ligarLogin() { $('tabEntrar').onclick = telaEntrar; $('tabCriar').onclick = telaCadastro; }
 function telaEntrar() {
-  tela(`${cabecalhoLogin('entrar')}<form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form>`);
+  tela(`${cabecalhoLogin('entrar')}<form id="f">${campo('E-mail','email','type="email" required')}${campo('Senha','senha','type="password" required')}<button>Entrar</button></form><button type="button" class="sec" id="esqueci">Esqueci minha senha</button>`);
   ligarLogin();
+  $('esqueci').onclick = () => telaEsqueci();
   aoEnviar('f', async d => {
     const r = await db.auth.signInWithPassword({email:d.email, password:d.senha});
     if (r.error?.code === 'email_not_confirmed' || /not confirmed/i.test(r.error?.message)) return telaConfirmar(d.email);
     checar(r); await telaLista();
   });
 }
+// ---- Esqueci minha senha ----
+// O Supabase guarda o código do link e o prazo (1 hora). Aqui só pedimos o e-mail e depois a senha nova.
+function telaEsqueci(aviso = '') {
+  tela(`<h1>Esqueci minha senha</h1><p>Digite o e-mail da sua conta. Se ele estiver cadastrado, enviamos um link para criar uma senha nova.</p>${aviso ? `<p class="suave">${esc(aviso)}</p>` : ''}<form id="f">${campo('E-mail','email','type="email" required autocomplete="email"')}<button>Enviar link</button></form><button class="sec" id="voltar">Voltar para entrar</button>`);
+  $('voltar').onclick = telaEntrar;
+  aoEnviar('f', async d => { await enviarLinkSenha(d.email.trim()); telaLinkEnviado(d.email.trim()); });
+}
+async function enviarLinkSenha(email) {
+  const r = await db.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+  // O Supabase responde igual para e-mail cadastrado e não cadastrado, de propósito (não revela quem tem conta).
+  if (r.error?.status === 429 || /rate|seconds/i.test(r.error?.message || '')) throw new Error('Você pediu há pouco. Espere 1 minuto e tente de novo.');
+  if (r.error) throw new Error('Não deu para enviar agora. Confira o e-mail e tente de novo em instantes.');
+}
+function telaLinkEnviado(email) {
+  tela(`<h1>Confira seu e-mail</h1><p>Se <b>${esc(email)}</b> tiver uma conta, enviamos um link para criar a senha nova. Ele vale por 1 hora. Olhe também o spam.</p><button id="reenviar">Reenviar e-mail</button><p id="aviso" role="status"></p><button class="sec" id="voltar">Voltar para entrar</button>`);
+  const b = $('reenviar'), aviso = $('aviso');
+  b.onclick = async () => {
+    b.disabled = true; erro(''); aviso.textContent = 'Enviando…';
+    try { await enviarLinkSenha(email); aviso.textContent = 'E-mail reenviado. Para pedir outro, espere 1 minuto.'; }
+    catch (e) { aviso.textContent = ''; erro(e.message); }
+    setTimeout(() => b.disabled = false, 60000);
+  };
+  $('voltar').onclick = telaEntrar;
+}
+async function telaNovaSenha() {
+  const { data } = await db.auth.getSession();
+  if (!data.session) { recuperando = false; return telaEsqueci('Esse link venceu ou já foi usado. Peça um novo abaixo.'); }
+  tela(`<h1>Criar senha nova</h1><p>Escolha a senha nova da sua conta.</p><form id="f">${campo('Senha nova (mínimo 8)','senha','type="password" required minlength="8" autocomplete="new-password"')}${campo('Repita a senha nova','senha2','type="password" required minlength="8" autocomplete="new-password"')}<button>Salvar senha nova</button></form>`);
+  aoEnviar('f', async d => {
+    if (d.senha !== d.senha2) throw new Error('As duas senhas não são iguais.');
+    const r = await db.auth.updateUser({password: d.senha});
+    if (r.error?.code === 'same_password') throw new Error('Escolha uma senha diferente da anterior.');
+    if (r.error?.code === 'weak_password') throw new Error('Senha fraca. Misture letras e números.');
+    checar(r);
+    recuperando = false;
+    history.replaceState(null, '', location.pathname + location.search);
+    tela('<h1>Senha alterada ✅</h1><p>Pronto! Você já está dentro da sua conta.</p><button id="seguir">Continuar</button>');
+    $('seguir').onclick = telaLista;
+  });
+}
+// Link aberto com o app já aberto em outra aba.
+db.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY' && !document.querySelector('[name=senha2]')) { recuperando = true; telaNovaSenha(); } });
+
 function telaConfirmar(email) {
   tela(`<h1>Confira seu e-mail</h1><p>Toque no link de confirmação enviado para <b>${esc(email)}</b> e depois entre com sua senha. Olhe também o spam.</p><button id="reenviar">Reenviar e-mail</button><p id="aviso" role="status"></p><button class="sec" id="voltar">Voltar para entrar</button>`);
   const b = $('reenviar'), aviso = $('aviso');
@@ -584,6 +632,7 @@ function abrirTermos() {
 }
 function abrirNovidades() {
   modal('🆕 Novidades', `<ul>
+<li>Esqueci minha senha: peça um link no e-mail e crie uma senha nova.</li>
 <li>Aba Configurações: a lista de pedidos ficou mais limpa.</li>
 <li>Botão para trocar de loja sem precisar sair da conta.</li>
 <li>Botão para mudar o nome da loja.</li>
@@ -629,6 +678,8 @@ async function mostrarPopupLojas() {
 
 (async () => {
   try {
+    if (recuperando) return await telaNovaSenha();
+    if (linkSenhaInvalido) return telaEsqueci('Esse link venceu ou já foi usado. Peça um novo abaixo.');
     if (token) return await telaCliente();
     const { data } = await db.auth.getSession();
     if (data.session) return await telaLista();
