@@ -60,7 +60,7 @@ img.ass{max-width:100%;background:#fff;border:1px solid var(--borda);border-radi
 const db = supabase.createClient('https://okezalbkitusnnwbuwpv.supabase.co', 'sb_publishable_HBiGgBb84D1nO_pelSx7tw_wf1KW49O');
 const app = document.getElementById('app');
 // A cada versão nova publicada, aumente este número.
-const VERSAO_SITE = 'v31';
+const VERSAO_SITE = 'v32';
 document.getElementById('versao').textContent = VERSAO_SITE;
 // Aviso de protótipo: só na primeira visita, com 5 segundos de espera.
 (function () {
@@ -205,7 +205,10 @@ async function chamar(corpo) {
 const ADMIN_EMAIL = 'nathanssgusso@gmail.com';
 let ehAdmin = false; // só esconde/mostra a aba; quem protege os dados é o banco (painel_admin)
 async function carregarLoja() {
-  loja = checar(await db.from('lojas').select('*').single());
+  const {data: lojaDb, error: erroLoja} = await db.from('lojas').select('*').maybeSingle();
+  if (erroLoja) throw new Error(erroLoja.message);
+  if (!lojaDb) { await db.auth.signOut(); location.reload(); await new Promise(() => {}); } // sessão antiga, sem loja: sai e volta para o cadastro/login
+  loja = lojaDb;
   ehAdmin = (await db.auth.getSession()).data.session?.user?.email === ADMIN_EMAIL;
   filiais = checar(await db.from('filiais').select('*').order('criado_em'));
   if (!filiais.length) filiais = [checar(await db.from('filiais').insert({nome: 'Loja 1', endereco: loja.endereco || loja.nome}).select().single())];
